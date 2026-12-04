@@ -28,16 +28,16 @@
   <ItemGroup>
     <!-- The components, not the Microsoft.WindowsAppSDK meta-package, which
          also pulls in the AI and ML components (~60 MB) this app never calls. -->
-    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.3.9" />
-    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="2.3.12" />
-    <PackageReference Include="Microsoft.WindowsAppSDK.InteractiveExperiences" Version="2.1.9" />
-    <PackageReference Include="Microsoft.WindowsAppSDK.DWrite" Version="2.1.0" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="2.7.0" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.InteractiveExperiences" Version="2.7.0" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.DWrite" Version="2.7.0" />
     <!-- The tray icon. The core package: H.NotifyIcon.WinUI depends on the 1.x
          meta-package, which conflicts with the 2.x components above. -->
     <PackageReference Include="H.NotifyIcon" Version="2.4.1" />
     <!-- Every SVG logo is drawn through Svg.Skia: WinUI's SvgImageSource
          supports a subset of SVG and silently draws nothing for the rest. -->
-    <PackageReference Include="Svg.Skia" Version="5.2.3" />
+    <PackageReference Include="Svg.Skia" Version="5.2.5" />
   </ItemGroup>
 
   <ItemGroup>
