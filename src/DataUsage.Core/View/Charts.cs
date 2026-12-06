@@ -172,8 +172,12 @@ public static class Charts
         return (series, days);
     }
 
-    /// <summary>How many recorded days each weekday needs before the chart is drawn: with one, a column is just a day.</summary>
-    public const int WeekdayMinDays = 2;
+    /// <summary>
+    /// How many recorded days each weekday needs before the chart is drawn:
+    /// one, so the last seven days can be compared (owner, 2026-12-06; it was
+    /// two, which left a 7-day range blank).
+    /// </summary>
+    public const int WeekdayMinDays = 1;
 
     /// <summary>
     /// The weekday chart's height and widest bar: it takes a full row, and seven

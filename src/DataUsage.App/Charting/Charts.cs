@@ -312,7 +312,7 @@ public static class WeekdayChart
         if (!week.Enough)
         {
             return AverageColumns.Empty(
-                $"Each day of the week needs {Charts.WeekdayMinDays} recorded days to compare; this range has {week.RecordedDays} recorded {(week.RecordedDays == 1 ? "day" : "days")}.",
+                $"Each day of the week needs {(Charts.WeekdayMinDays == 1 ? "a recorded day" : $"{Charts.WeekdayMinDays} recorded days")} to compare; this range has {week.RecordedDays} recorded {(week.RecordedDays == 1 ? "day" : "days")}.",
                 height);
         }
         return AverageColumns.Plot(
