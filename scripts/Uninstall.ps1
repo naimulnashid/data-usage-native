@@ -58,7 +58,7 @@ try {
     }
 
   # The tasks, elevated. Register-Tasks.ps1 sits beside this script, in the
-  # repo's tools\ or (handed over from the program folder) in %TEMP%.
+  # repo's scripts\ or (handed over from the program folder) in %TEMP%.
   $register = @((Join-Path $PSScriptRoot 'Register-Tasks.ps1'), (Join-Path $env:TEMP ($([IO.Path]::GetFileName($PSCommandPath)) -replace 'Uninstall', 'Register'))) |
     Where-Object { Test-Path $_ } | Select-Object -First 1
   $tasks = @(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -like 'Data Usage Native *' })

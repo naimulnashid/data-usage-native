@@ -1,4 +1,4 @@
-using DataUsage.App.Charts;
+using DataUsage.App.Charting;
 using DataUsage.App.Controls;
 using DataUsage.App.Theme;
 using DataUsage.Core.Naming;
@@ -24,6 +24,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     private List<(string Date, long Total)> _heat = [];
     // Daily by app's own range; every other figure covers all history.
     private int _range = Scope.DefaultChartDays;
+    private int _rhythmRange = Scope.DefaultChartDays;
 
     public void Load()
     {
@@ -86,13 +87,17 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         page.Children.Add(cards);
 
         // ---- Trend ----
-        var spikes = data.Daily.Count(d => data.MeanDaily > 0 && d.Total > data.MeanDaily * 2.5);
-        var trendSub = $"Daily total across {Days.SpanLabel(data.Daily)}" + (spikes > 0 ? $" · {spikes} day{(spikes > 1 ? "s" : "")} well above trend" : "");
-        var heaviest = data.Peak is { } p ? Parts.Callout("Heaviest day", Format.DayShort(p.Date), Format.Bytes(p.Total)) : null;
-        page.Children.Add(Ui.Panel("Trend", trendSub, heaviest, new TrendChart(data.Daily, data.MeanDaily)));
+        page.Children.Add(TrendPanel(data.Daily, data.Peak));
 
         // ---- Activity ----
         page.Children.Add(Ui.Panel("Activity", ActivityNote(phone is not null), null, ActivityBody()));
+
+        // ---- By day of week, by month: after the heat map, as on the web ----
+        page.Children.Add(Parts.Rhythm(data.Daily, _rhythmRange, d =>
+        {
+            _rhythmRange = d;
+            ctx.Redraw();
+        }));
 
         // ---- Daily by app ----
         // Every range arrives ready-made (each ranks its own top apps), so the
@@ -100,7 +105,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         var timeline = _timeline!;
         var stack = timeline.Ranges.GetValueOrDefault(_range) ?? timeline.Ranges.Values.First();
         var body = new StackPanel();
-        body.Children.Add(new StackedAreaChart(stack.Points, stack.Series, state.Colors));
+        body.Children.Add(AppStack.Chart(stack, state.Colors));
         body.Children.Add(AppIconView.Legend(stack.Series, state.Colors, state.Icons));
         var range = Parts.RangeBox(_range, d =>
         {
@@ -130,7 +135,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         // two totals that must not be added.
         if (phone is { Tethering: > 0 })
             page.Children.Add(Ui.Panel("Tethering is counted twice", "Excluded from every figure on this page, including the app list.", null,
-                Ui.Paragraph($"{Format.Bytes(phone.Tethering)} of traffic was relayed by the phone for other devices. If this PC tethers off the phone, those same bytes are also recorded on the PC, under Windows app names. Adding the two devices' totals together would count them twice, so this figure is kept out of the totals rather than folded in.", 15, Palette.TextMutedBrush)));
+                Ui.Paragraph($"{Format.Bytes(phone.Tethering)} of traffic was relayed by the phone for other devices. If this PC tethers off the phone, those same bytes are also recorded on the PC, under Windows app names. Adding the two devices' totals together would count them twice, so this figure is kept out of the totals rather than folded in.", OnyxTheme.TextDimBrush)));
         return page;
     }
 
@@ -145,38 +150,63 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         var total = phone.Wifi + phone.Mobile;
         double Pct(long b) => total > 0 ? (double)b / total * 100 : 0;
         var body = new StackPanel();
-        body.Children.Add(TwoPartBar([(Pct(phone.Wifi) / 100, Palette.AccentBrush), (Pct(phone.Mobile) / 100, Palette.WiredBrush)]));
+        body.Children.Add(TwoPartBar([(Pct(phone.Wifi) / 100, OnyxTheme.AccentBrush), (Pct(phone.Mobile) / 100, AppTheme.WiredBrush)]));
         UIElement Cell(LinkKind kind, string label, long bytes, Brush value)
         {
             var cell = new StackPanel();
             var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            head.Children.Add(new FontIcon { Glyph = Parts.LinkGlyph(kind), FontSize = 16, Foreground = value, VerticalAlignment = VerticalAlignment.Center });
-            head.Children.Add(Ui.Text(label, 15, 400, Palette.TextMutedBrush));
+            head.Children.Add(new FontIcon { Glyph = Parts.LinkGlyph(kind), FontSize = 16, Foreground = kind == LinkKind.Mobile ? AppTheme.WiredBrush : value, VerticalAlignment = VerticalAlignment.Center });
+            head.Children.Add(Ui.Text(label, TextStyle.Small, 400, OnyxTheme.TextDimBrush));
             cell.Children.Add(head);
-            var figure = Ui.Text(Format.Bytes(bytes), 44, 650, value, -0.035, numeric: true);
+            var figure = Ui.Text(Format.Bytes(bytes), TextStyle.Stat, 650, value, -0.035, numeric: true);
             figure.Margin = new Thickness(0, 5, 0, 0);
             cell.Children.Add(figure);
-            cell.Children.Add(Ui.Text($"{Format.Percent(Pct(bytes))} of all traffic", 15, 400, Palette.TextMutedBrush));
+            cell.Children.Add(Ui.Text($"{Format.Percent(Pct(bytes))} of all traffic", TextStyle.Small, 400, OnyxTheme.TextDimBrush));
             return cell;
         }
         var grid = Parts.Grid(340,
-            Cell(LinkKind.Wifi, "Wi-Fi", phone.Wifi, Palette.AccentBrightBrush),
-            Cell(LinkKind.Mobile, "Mobile data", phone.Mobile, Palette.WiredBrush));
+            Cell(LinkKind.Wifi, "Wi-Fi", phone.Wifi, OnyxTheme.AccentBrightBrush),
+            Cell(LinkKind.Mobile, "Mobile data", phone.Mobile, OnyxTheme.TextBrush));
         grid.Margin = new Thickness(0, 25.6, 0, 0);
         body.Children.Add(grid);
         return body;
     }
 
+    /// <summary>
+    /// Trend: the daily total, one continuous line (Onyx's TrendChart), a dot
+    /// on each day above 2.5 times the mean of recorded days. Bytes have no
+    /// ceiling, so the factor is Data Usage's (rulebook: components, "Charts").
+    /// </summary>
+    public const double TrendFactor = 2.5;
+
+    private static Border TrendPanel(IReadOnlyList<DailyPoint> daily, Peak? peak)
+    {
+        var scale = ByteScale.For(daily.Count == 0 ? 0 : daily.Max(d => d.Total ?? 0));
+        var days = daily.Select(d => new DayPoint(d.Date, d.Total is { } t ? scale.Of(t) : null)).ToList();
+        var threshold = Charts.AboveTrendThreshold(days, TrendFactor);
+        var spikes = days.Count(d => Charts.IsAboveTrend(d.Value, threshold));
+        var byDate = daily.ToDictionary(d => d.Date);
+        var sub = $"Daily total across {Days.SpanLabel(daily)}" + (spikes > 0 ? $" · {spikes} {(spikes == 1 ? "day" : "days")} well above trend" : "");
+        var heaviest = peak is { } p ? Parts.Callout("Heaviest day", Format.DayShort(p.Date), Format.Bytes(p.Total)) : null;
+        var chart = new TrendChart(days, scale.Bytes, Format.DayLong, scale.Tick, Format.DayShort, TrendFactor,
+            details: d => byDate.TryGetValue(d.Date, out var point) ? new TooltipDetail(Parts.DownUpRows(point.Received ?? 0, point.Sent ?? 0)) : null);
+        return Ui.Panel("Trend", sub, heaviest, chart);
+    }
+
+    /// <summary>The heat map's summary: "38.6 GB across 142 active days in the last 6 months".</summary>
+    public static string HeatSummary(long total, int activeDays, string span) =>
+        $"{Format.Bytes(total)} across {Format.Count(activeDays)} active {(activeDays == 1 ? "day" : "days")}{span}";
+
     private StackPanel ActivityBody()
     {
         var block = Heatmap.Recent(_heat);
         var body = new StackPanel();
-        body.Children.Add(new HeatmapView(block, block.Peak));
+        body.Children.Add(new HeatmapView(block, block.Peak, b => Format.Bytes(b), Format.DayLong));
         // Always offered (the user's choice, 2026-09-30): a control that
         // appears only once the history is long enough is one nobody finds.
-        var expand = Ui.Chip("Expand", false, 14);
+        var expand = Ui.Chip("Expand", false, small: true);
         expand.Click += (_, _) => ctx.Navigate(new Route(PageKind.Activity));
-        body.Children.Add(HeatmapView.Legend(block.Total, block.ActiveDays, "in the last 6 months", expand));
+        body.Children.Add(HeatmapView.Legend(HeatSummary(block.Total, block.ActiveDays, " in the last 6 months"), expand));
         return body;
     }
 
@@ -188,11 +218,11 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         var body = new StackPanel();
         body.Children.Add(DownUpBarChart.Hourly(hours));
         var legend = new WrapPanel { HorizontalSpacing = 18, Margin = new Thickness(0, 14, 0, 0) };
-        foreach (var (color, label) in new[] { (Palette.Down, "Download"), (Palette.Up, "Upload") })
+        foreach (var (color, label) in new[] { (AppTheme.Down, "Download"), (AppTheme.Up, "Upload") })
         {
             var item = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
             item.Children.Add(Ui.Swatch(color));
-            item.Children.Add(Ui.Text(label, 15, 400, Palette.TextMutedBrush));
+            item.Children.Add(Ui.Text(label, TextStyle.Small, 400, OnyxTheme.TextDimBrush));
             legend.Children.Add(item);
         }
         body.Children.Add(legend);
@@ -202,8 +232,8 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     private StackPanel SplitBody(string app, long focus, long other, double pct)
     {
         var state = ctx.State;
-        var focusColor = Palette.App(state.Colors, app);
-        var otherColor = Palette.Ink(AppColors.EverythingElse);
+        var focusColor = AppTheme.App(state.Colors, app);
+        var otherColor = AppTheme.Ink(AppColors.EverythingElse);
         var body = new StackPanel();
         body.Children.Add(TwoPartBar([(pct / 100, new SolidColorBrush(focusColor)), (1 - pct / 100, new SolidColorBrush(otherColor))]));
 
@@ -212,18 +242,18 @@ public sealed class OverviewPage(PageContext ctx) : IPage
             var half = new StackPanel();
             var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
             head.Children.Add(icon ? AppIconView.Create(label, state.Colors, state.Icons, 15) : Ui.Swatch(color));
-            head.Children.Add(Ui.Text(label, 15, 400, Palette.TextMutedBrush));
+            head.Children.Add(Ui.Text(label, TextStyle.Small, 400, OnyxTheme.TextDimBrush));
             half.Children.Add(head);
             // The figure in the text band, which on white is darker than the fill.
             var value = Parts.BytesValue(bytes, new SolidColorBrush(ink));
             value.Margin = new Thickness(0, 5, 0, 0);
             half.Children.Add(value);
-            half.Children.Add(Ui.Text($"{Format.Percent(share)} of named traffic", 15, 400, Palette.TextMutedBrush));
+            half.Children.Add(Ui.Text($"{Format.Percent(share)} of named traffic", TextStyle.Small, 400, OnyxTheme.TextDimBrush));
             return half;
         }
         var grid = Parts.Grid(340,
-            Half(app, focus, pct, focusColor, Palette.AppText(state.Colors, app), true),
-            Half("Everything else", other, 100 - pct, otherColor, Palette.InkText(AppColors.EverythingElse), false));
+            Half(app, focus, pct, focusColor, AppTheme.AppText(state.Colors, app), true),
+            Half("Everything else", other, 100 - pct, otherColor, AppTheme.InkText(AppColors.EverythingElse), false));
         grid.Margin = new Thickness(0, 25.6, 0, 0);
         body.Children.Add(grid);
         return body;
@@ -232,7 +262,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     /// <summary>A 16px rounded bar split into parts, each growing in from the left.</summary>
     public static Grid TwoPartBar(IReadOnlyList<(double Fraction, Brush Fill)> parts)
     {
-        var track = new Grid { Height = 16, CornerRadius = new CornerRadius(8), Background = Palette.InsetBrush };
+        var track = new Grid { Height = 16, CornerRadius = new CornerRadius(8), Background = OnyxTheme.SurfaceInsetBrush };
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         track.Children.Add(row);
         var fills = parts.Select(p => new Border { Background = p.Fill }).ToList();
@@ -255,9 +285,9 @@ public sealed class OverviewPage(PageContext ctx) : IPage
 
     private static (Brush Fill, Brush Value) LinkBrushes(LinkKind k) => k switch
     {
-        LinkKind.Wifi => (Palette.AccentBrush, Palette.AccentBrightBrush),
-        LinkKind.Other => (Palette.TextFaintBrush, Palette.TextMutedBrush),
-        _ => (Palette.WiredBrush, Palette.WiredBrush),
+        LinkKind.Wifi => (OnyxTheme.AccentBrush, OnyxTheme.AccentBrightBrush),
+        LinkKind.Other => (OnyxTheme.TextFaintBrush, OnyxTheme.TextDimBrush),
+        _ => (AppTheme.WiredBrush, OnyxTheme.TextBrush),
     };
 
     // Slice shades: Wi-Fi networks step down the accent and wired ones the
@@ -271,10 +301,10 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         int wifi = 0, wired = 0;
         return networks.Select(n =>
         {
-            if (!n.Named && n.Id != "0") return (Brush)Palette.TextFaintBrush;
-            if (n.Kind == LinkKind.Wifi) return new SolidColorBrush(Palette.Mix(Palette.Surface, Palette.Accent, WifiSteps[Math.Min(wifi++, WifiSteps.Length - 1)]));
-            if (n.Kind == LinkKind.Wired) return new SolidColorBrush(Palette.Mix(Palette.Surface, Palette.Wired, WiredSteps[Math.Min(wired++, WiredSteps.Length - 1)]));
-            return Palette.TextFaintBrush;
+            if (!n.Named && n.Id != "0") return (Brush)OnyxTheme.TextFaintBrush;
+            if (n.Kind == LinkKind.Wifi) return new SolidColorBrush(OnyxTheme.Mix(OnyxTheme.SurfaceColor, OnyxTheme.AccentColor, WifiSteps[Math.Min(wifi++, WifiSteps.Length - 1)]));
+            if (n.Kind == LinkKind.Wired) return new SolidColorBrush(OnyxTheme.Mix(OnyxTheme.SurfaceColor, AppTheme.Wired, WiredSteps[Math.Min(wired++, WiredSteps.Length - 1)]));
+            return OnyxTheme.TextFaintBrush;
         }).ToList();
     }
 
@@ -294,20 +324,20 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         {
             var cell = new StackPanel();
             var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            head.Children.Add(new FontIcon { Glyph = Parts.LinkGlyph(k.Kind), FontSize = 16, Foreground = LinkBrushes(k.Kind).Value, VerticalAlignment = VerticalAlignment.Center });
-            head.Children.Add(Ui.Text(LinkLabel[k.Kind], 15, 400, Palette.TextMutedBrush));
+            head.Children.Add(new FontIcon { Glyph = Parts.LinkGlyph(k.Kind), FontSize = 16, Foreground = LinkBrushes(k.Kind).Fill, VerticalAlignment = VerticalAlignment.Center });
+            head.Children.Add(Ui.Text(LinkLabel[k.Kind], TextStyle.Small, 400, OnyxTheme.TextDimBrush));
             cell.Children.Add(head);
-            var value = Ui.Text(Format.Bytes(k.Total), 44, 650, LinkBrushes(k.Kind).Value, -0.035, numeric: true);
+            var value = Ui.Text(Format.Bytes(k.Total), TextStyle.Stat, 650, LinkBrushes(k.Kind).Value, -0.035, numeric: true);
             value.Margin = new Thickness(0, 5, 0, 0);
             cell.Children.Add(value);
-            cell.Children.Add(Ui.Text($"{Format.Percent(Pct(k.Total))} of all traffic", 15, 400, Palette.TextMutedBrush));
+            cell.Children.Add(Ui.Text($"{Format.Percent(Pct(k.Total))} of all traffic", TextStyle.Small, 400, OnyxTheme.TextDimBrush));
             return (UIElement)cell;
         }).ToArray());
         body.Children.Add(grid);
 
         if (networks.Networks.Count == 0) return body;
 
-        var block = new StackPanel { Margin = new Thickness(0, 25.6, 0, 0), Padding = new Thickness(0, 22, 0, 0), BorderBrush = Palette.BorderBrush, BorderThickness = new Thickness(0, 1, 0, 0) };
+        var block = new StackPanel { Margin = new Thickness(0, 25.6, 0, 0), Padding = new Thickness(0, 22, 0, 0), BorderBrush = OnyxTheme.BorderBrush, BorderThickness = new Thickness(0, 1, 0, 0) };
         var brushes = SliceBrushes(networks.Networks);
         string NameOf(NetworkRow n) => n.Named || n.Id == "0" ? n.Label : $"{n.Label}, unnamed";
 
@@ -315,9 +345,10 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         split.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         var count = networks.Networks.Count;
-        var donut = new DonutChart(
-            networks.Networks.Select((n, i) => new DonutSlice(NameOf(n), n.Total, brushes[i], Parts.LinkGlyph(n.Kind))).ToList(),
-            networks.Total, $"{count} {(count == 1 ? "network" : "networks")}")
+        var items = networks.Networks.Select((n, i) => new DonutItem(n.Id, NameOf(n), n.Total,
+            AppTheme.Hex(((SolidColorBrush)brushes[i]).Color), HasPage: false)).ToList();
+        var (slices, _, _) = Donut.Slices(items, AppTheme.Hex(OnyxTheme.SeriesOtherColor), max: items.Count);
+        var donut = new DonutChart(slices, Format.Bytes(networks.Total), $"{count} {(count == 1 ? "network" : "networks")}", v => Format.Bytes(v))
         { VerticalAlignment = VerticalAlignment.Center };
         split.Children.Add(donut);
 
@@ -331,25 +362,25 @@ public sealed class OverviewPage(PageContext ctx) : IPage
             table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var name = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9, Margin = new Thickness(0, 7, 0, 7) };
             name.Children.Add(new FontIcon { Glyph = Parts.LinkGlyph(n.Kind), FontSize = 15, Foreground = brushes[r], VerticalAlignment = VerticalAlignment.Center });
-            var label = Ui.Text(NameOf(n), 15.5, 400, n.Named ? Palette.TextBrush : Palette.TextFaintBrush);
+            var label = Ui.Text(NameOf(n), TextStyle.Small, 400, n.Named ? OnyxTheme.TextBrush : OnyxTheme.TextFaintBrush);
             if (!n.Named) label.FontStyle = Windows.UI.Text.FontStyle.Italic;
             name.Children.Add(label);
             if (n.Aliases.Count > 0)
             {
-                var more = Ui.Text($"+{n.Aliases.Count}", 13, 400, Palette.TextFaintBrush);
+                var more = Ui.Text($"+{n.Aliases.Count}", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush);
                 more.VerticalAlignment = VerticalAlignment.Center;
                 name.Children.Add(more);
                 Ui.SetTip(name, $"{n.Label} - also seen as {string.Join(", ", n.Aliases)}");
             }
             Grid.SetRow(name, r);
             table.Children.Add(name);
-            var total = Ui.Text(Format.Bytes(n.Total), 15.5, 400, numeric: true);
+            var total = Ui.Text(Format.Bytes(n.Total), TextStyle.Small, 400, numeric: true);
             total.HorizontalAlignment = HorizontalAlignment.Right;
             total.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetRow(total, r);
             Grid.SetColumn(total, 1);
             table.Children.Add(total);
-            var pct = Ui.Text(Format.Percent(Pct(n.Total)), 15.5, 400, Palette.TextMutedBrush, numeric: true);
+            var pct = Ui.Text(Format.Percent(Pct(n.Total)), TextStyle.Body, 400, OnyxTheme.TextDimBrush, numeric: true);
             pct.HorizontalAlignment = HorizontalAlignment.Right;
             pct.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetRow(pct, r);
@@ -364,7 +395,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         // Windows' own page is scoped to one network profile, so an
         // all-networks total legitimately reads higher. Said here, beside the
         // row that WILL match, or the gap reads as a bug.
-        var note = Ui.Text("Windows' own Data usage page shows one network at a time, so its figure matches one row here rather than the total. Names are learned by watching which network the laptop is on; an unnamed one fills in the next time it is seen.", 13, 400, Palette.TextFaintBrush, wrap: true);
+        var note = Ui.Text("Windows' own Data usage page shows one network at a time, so its figure matches one row here rather than the total. Names are learned by watching which network the laptop is on; an unnamed one fills in the next time it is seen.", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush, wrap: true);
         note.LineHeight = 21;
         note.Margin = new Thickness(0, 18, 0, 0);
         block.Children.Add(note);

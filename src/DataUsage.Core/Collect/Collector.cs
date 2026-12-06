@@ -262,7 +262,7 @@ public static class Collector
         var status = Path.Combine(work, "status.txt");
         var info = ScheduledTasks.Query(ScheduledTasks.SnapshotTask);
         if (!info.Exists)
-            throw new InvalidOperationException($"The '{ScheduledTasks.SnapshotTask}' task is not registered, so nothing can take the SRUM snapshot. Run tools\\Install.ps1 once.");
+            throw new InvalidOperationException($"The '{ScheduledTasks.SnapshotTask}' task is not registered, so nothing can take the SRUM snapshot. Run scripts\\Install.ps1 once.");
 
         var requested = DateTime.UtcNow.AddSeconds(-2);
         log.Write($"requesting a snapshot from '{ScheduledTasks.SnapshotTask}'", "INFO");
@@ -285,7 +285,7 @@ public static class Collector
             {
                 idleSince ??= DateTime.UtcNow;
                 if (DateTime.UtcNow - idleSince > TimeSpan.FromSeconds(10))
-                    throw new InvalidOperationException($"'{ScheduledTasks.SnapshotTask}' finished (result 0x{now.LastResult:X}) without reporting a status. Re-run tools\\Install.ps1.");
+                    throw new InvalidOperationException($"'{ScheduledTasks.SnapshotTask}' finished (result 0x{now.LastResult:X}) without reporting a status. Re-run scripts\\Install.ps1.");
             }
         }
         if (outcome is null) throw new InvalidOperationException($"'{ScheduledTasks.SnapshotTask}' did not report within 10 minutes.");

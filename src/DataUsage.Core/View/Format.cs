@@ -40,11 +40,11 @@ public static class Format
 
     public static string Count(long n) => n.ToString("N0", CultureInfo.GetCultureInfo("en-US"));
 
-    /// <summary>"2026-08-21" to "Aug 21".</summary>
+    /// <summary>"2026-08-21" to "21 Aug": the worded date of axes, heads and tooltips, day first.</summary>
     public static string DayShort(string iso)
     {
         if (!DateOnly.TryParseExact(iso, "yyyy-MM-dd", Inv, DateTimeStyles.None, out var d)) return iso;
-        return $"{MonthNames[d.Month - 1]} {d.Day}";
+        return $"{d.Day} {MonthNames[d.Month - 1]}";
     }
 
     /// <summary>"2026-08-21" to "Thursday, 21 August 2026".</summary>
@@ -54,9 +54,9 @@ public static class Format
         return d.ToString("dddd, d MMMM yyyy", CultureInfo.GetCultureInfo("en-GB"));
     }
 
-    /// <summary>"21 Aug 2026, 14:05" in local time.</summary>
+    /// <summary>"2026-08-21 14:05" in local time: tables and logs take ISO dates.</summary>
     public static string DateTimeLocal(string iso) =>
-        TryInstant(iso, out var t) ? t.ToLocalTime().ToString("dd MMM yyyy, HH:mm", CultureInfo.GetCultureInfo("en-GB")) : iso;
+        TryInstant(iso, out var t) ? t.ToLocalTime().ToString("yyyy-MM-dd HH:mm", Inv) : iso;
 
     public static bool TryInstant(string iso, out DateTime utc)
     {
@@ -78,3 +78,37 @@ public static class Format
     /// <summary>"05:00".</summary>
     public static string Hour(int hour) => $"{hour:00}:00";
 }
+
+/// <summary>
+/// A chart's values in one binary unit, the unit of its largest value, so the
+/// value axis ticks on round figures ("5 GB", "10 GB"): Onyx's tick
+/// arithmetic (<see cref="ChartScale.NiceTicks"/>) is decimal, and bytes
+/// handed to it raw tick at 6.05 GB.
+/// </summary>
+public sealed record ByteScale(double Divisor, string Unit)
+{
+    private static readonly string[] Units = ["B", "KB", "MB", "GB", "TB", "PB"];
+
+    public static ByteScale For(double maxBytes)
+    {
+        var i = 0;
+        var v = Math.Abs(maxBytes);
+        while (v >= 1024 && i < Units.Length - 1)
+        {
+            v /= 1024;
+            i++;
+        }
+        return new ByteScale(Math.Pow(1024, i), Units[i]);
+    }
+
+    /// <summary>Bytes in this unit, to hand a chart.</summary>
+    public double Of(double bytes) => bytes / Divisor;
+
+    /// <summary>A charted value back to its full figure: "13.4 GB".</summary>
+    public string Bytes(double value) => Format.Bytes(value * Divisor);
+
+    /// <summary>An axis tick: "10 GB", "2.5 GB".</summary>
+    public string Tick(double value) =>
+        $"{value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)} {Unit}";
+}
+

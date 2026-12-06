@@ -32,7 +32,7 @@ it must report 0 differences.
   CSVs and the `screenshots/` folder.
 - **Screenshots come from the demo data only.** Make it with
   `dotnet run --project src\DataUsage.Cli -- demo-data demo-data` and capture
-  with `tools\Capture-Views.ps1`, rather than photographing your own history.
+  with `scripts\Capture-Views.ps1`, rather than photographing your own history.
 - **Never make the collector task elevated.** Only the shadow copy is, and it
   runs nothing a user can edit.
 - **No new dependencies without a reason.** The app is meant to build years

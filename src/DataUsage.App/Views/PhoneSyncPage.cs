@@ -21,7 +21,7 @@ namespace DataUsage.App.Views;
 /// </remarks>
 public sealed class PhoneSyncPage(PageContext ctx) : IPage
 {
-    private const int PageSize = 25;
+    private const int PageSize = Pages.PageSize;
     private PhoneSyncData? _data;
     private int _page = 1;
 
@@ -62,15 +62,15 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
 
         var cards = Parts.Grid(260,
             Parts.FigureCard("Last upload",
-                Ui.Text(hours is { } h ? Format.Relative(h) : "never", 30.4, 650, critical ? Palette.WarnBrush : late ? Palette.TextBrush : Palette.AccentBrightBrush, -0.035),
+                Ui.Text(hours is { } h ? Format.Relative(h) : "never", TextStyle.Stat, 650, critical ? OnyxTheme.DangerBrush : late ? OnyxTheme.TextBrush : OnyxTheme.AccentBrightBrush, -0.035),
                 data.LastSuccessAt is { } at ? Format.DateTimeLocal(at) : "no successful upload recorded"),
             // The figure that matters, and why this page does not copy the
             // PC's: being late is only a problem against what Android deletes.
             Parts.FigureCard("Collection runway",
-                Ui.Text(data.RunwayDays is { } r ? $"{Math.Max(0, Math.Round(r))} days" : "—", 30.4, 650, runwayLow ? Palette.WarnBrush : Palette.TextBrush, -0.035, numeric: true),
+                Ui.Text(data.RunwayDays is { } r ? $"{Math.Max(0, Math.Round(r))} days" : "—", TextStyle.Stat, 650, runwayLow ? OnyxTheme.DangerBrush : OnyxTheme.TextBrush, -0.035, numeric: true),
                 "before Android deletes anything not yet collected", 70),
             Parts.FigureCard("Stored",
-                Ui.Text(Format.Count(data.Records), 30.4, 650, spacing: -0.035, numeric: true),
+                Ui.Text(Format.Count(data.Records), TextStyle.Stat, 650, spacing: -0.035, numeric: true),
                 $"{data.Days} days · {data.Apps} uids", 140));
         cards.Margin = new Thickness(0, 0, 0, 18.4);
         page.Children.Add(cards);
@@ -82,25 +82,23 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
 
     private Border UploadsPanel(PhoneSyncData data)
     {
-        var first = (_page - 1) * PageSize + 1;
-        var last = Math.Min(_page * PageSize, (int)data.TotalUploads);
-        var aside = data.TotalUploads > 0 ? Ui.Text($"{first}–{last} of {data.TotalUploads}", 15, 500, Palette.TextMutedBrush, numeric: true) : null;
+        UIElement? aside = null;
 
         var table = new DataTable([new("Sent"), new("Status", Left: true), new("Buckets sent"), new("New"), new("Updated")]) { MinWidth = 760, RowPadding = 11 };
         foreach (var u in data.Uploads)
         {
             var when = new StackPanel();
-            when.Children.Add(Parts.MonoCell(Format.DateTimeLocal(u.ReceivedAt), Palette.TextBrush, 14));
+            when.Children.Add(Parts.MonoCell(Format.DateTimeLocal(u.ReceivedAt), OnyxTheme.TextBrush));
             if (u.LandedAt is { } landed)
             {
-                var via = Ui.Text($"via inbox · landed {Format.DateTimeLocal(landed)}", 12.5, 400, Palette.TextFaintBrush);
+                var via = Ui.Text($"via inbox · landed {Format.DateTimeLocal(landed)}", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush);
                 when.Children.Add(via);
             }
             var status = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
             status.Children.Add(Ui.Badge(u.Status, u.Status == "success" ? Ui.BadgeKind.Ok : Ui.BadgeKind.Bad));
             if (u.Error is { } error)
             {
-                var text = Ui.Mono(error.Length > 60 ? error[..60] + "…" : error, 13, Palette.TextFaintBrush);
+                var text = Ui.Mono(error.Length > 60 ? error[..60] + "…" : error, OnyxTheme.TextFaintBrush);
                 text.VerticalAlignment = VerticalAlignment.Center;
                 Ui.SetTip(text, error);
                 status.Children.Add(text);
@@ -109,19 +107,24 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
                 when,
                 status,
                 DataTable.Cell(Format.Count(u.BucketsSent)),
-                u.RowsWritten > 0 ? DataTable.Cell($"+{Format.Count(u.RowsWritten)}", Palette.AccentBrightBrush, 600) : DataTable.Cell("0", Palette.TextFaintBrush),
-                DataTable.Cell(Format.Count(u.RowsUpdated), Palette.TextMutedBrush),
+                u.RowsWritten > 0 ? DataTable.Cell($"+{Format.Count(u.RowsWritten)}", OnyxTheme.AccentBrightBrush, 600) : DataTable.Cell("0", OnyxTheme.TextFaintBrush),
+                DataTable.Cell(Format.Count(u.RowsUpdated), OnyxTheme.TextDimBrush),
             ]);
         }
 
         var body = new StackPanel();
         body.Children.Add(table.Build());
-        var pages = Math.Max(1, (int)Math.Ceiling(data.TotalUploads / (double)PageSize));
-        if (pages > 1) body.Children.Add(Parts.Pager(_page, pages, n =>
+        // Onyx's pager, newest first: the range sentence, Newest / Newer / Older / Oldest, a jump box.
+        if (data.TotalUploads > PageSize)
         {
-            _page = n;
-            ctx.Redraw();
-        }, "uploads"));
+            var pager = new Pager(_page, (int)data.TotalUploads, "uploads", PageOrder.Time, PageSize) { Margin = new Thickness(0, 18, 0, 0) };
+            pager.PageChanged += n =>
+            {
+                _page = n;
+                ctx.Redraw();
+            };
+            body.Children.Add(pager);
+        }
         return Ui.Panel("Upload history",
             "An upload that stores 0 new rows is normal and healthy: the phone re-sends the most recent bucket every time, because it was still filling when it was last read. \"Updated\" is that bucket being replaced with its finished value.",
             aside, body);
@@ -138,8 +141,8 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
                      ("Usage access can be revoked silently.", "If Android comes back with it off, uploads keep succeeding but carry only the reporter's own traffic. The phone app's own screen says so."),
                  })
         {
-            var line = Ui.Text("", 15, 400, Palette.TextMutedBrush, wrap: true);
-            line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = head + " ", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Palette.TextBrush });
+            var line = Ui.Text("", TextStyle.Small, 400, OnyxTheme.TextDimBrush, wrap: true);
+            line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = head + " ", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = OnyxTheme.TextBrush });
             line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = rest });
             list.Children.Add(line);
         }

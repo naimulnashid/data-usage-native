@@ -17,14 +17,21 @@ namespace DataUsage.App.Theme;
 /// </summary>
 public static class Ui
 {
-    public const double Radius = 14;
-    public const double RadiusSmall = 9;
+    public const double Radius = OnyxMetrics.Radius;
+    public const double RadiusSmall = OnyxMetrics.RadiusSm;
 
     /* ---------------------------------------------------------------- Text */
 
+    /// <summary>
+    /// Text in one of Onyx's type styles (<see cref="OnyxText"/>), and in no
+    /// other size. <paramref name="spacing"/> tightens a heading or a figure,
+    /// in em. Text is selectable and copyable, as it was in the browser;
+    /// labels on controls are not (see <see cref="NoSelect"/>): dragging there
+    /// should press the control, not start a selection.
+    /// </summary>
     public static TextBlock Text(
         string text,
-        double size = 15,
+        TextStyle style = TextStyle.Small,
         int weight = 400,
         Brush? brush = null,
         double spacing = 0,
@@ -32,42 +39,24 @@ public static class Ui
         bool wrap = false,
         bool selectable = true)
     {
-        var block = new TextBlock
-        {
-            // Text is selectable and copyable, as it was in the browser. Labels
-            // on controls are not (see NoSelect): dragging there should press
-            // the control, not start a selection.
-            IsTextSelectionEnabled = selectable,
-            SelectionHighlightColor = Palette.AccentBrush,
-            Text = text,
-            FontFamily = Fonts.Sans,
-            FontSize = size,
-            FontWeight = Fonts.Weight(weight),
-            Foreground = brush ?? Palette.TextBrush,
-            CharacterSpacing = (int)Math.Round(spacing * 1000),
-            TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
-            TextTrimming = wrap ? TextTrimming.None : TextTrimming.CharacterEllipsis,
-            IsTextScaleFactorEnabled = true,
-        };
-        if (numeric) Typography.SetNumeralAlignment(block, FontNumeralAlignment.Tabular);
+        var block = OnyxText.Of(text, style, brush, weight, numeric, selectable, wrap);
+        if (spacing != 0) block.CharacterSpacing = (int)Math.Round(spacing * 1000);
+        block.IsTextScaleFactorEnabled = true;
         return block;
     }
 
-    /// <summary>The small uppercase label: section titles, headline labels, table heads.</summary>
-    public static TextBlock Caps(string text, double size = 13, double spacing = 0.13, Brush? brush = null) =>
-        Text(text.ToUpperInvariant(), size, 600, brush ?? Palette.TextFaintBrush, spacing);
+    /// <summary>The uppercase label style: section titles, headline labels, table heads.</summary>
+    public static TextBlock Caps(string text, Brush? brush = null) =>
+        Text(text, TextStyle.Label, 600, brush ?? OnyxTheme.TextFaintBrush);
 
-    public static TextBlock Mono(string text, double size = 13.5, Brush? brush = null)
-    {
-        var block = Text(text, size, 400, brush ?? Palette.TextMutedBrush);
-        block.FontFamily = Fonts.Mono;
-        return block;
-    }
+    public static TextBlock Mono(string text, Brush? brush = null) =>
+        Text(text, TextStyle.Mono, 400, brush ?? OnyxTheme.TextDimBrush);
 
     /// <summary>A paragraph that wraps, with inline <c>code</c> runs marked by backticks.</summary>
-    public static TextBlock Paragraph(string text, double size = 14.5, Brush? brush = null)
+    public static TextBlock Paragraph(string text, Brush? brush = null, TextStyle style = TextStyle.Small)
     {
-        var block = Text("", size, 400, brush ?? Palette.TextFaintBrush, wrap: true);
+        var size = OnyxText.Size(style);
+        var block = Text("", style, 400, brush ?? OnyxTheme.TextFaintBrush, wrap: true);
         block.Text = null;
         var parts = text.Split('`');
         for (var i = 0; i < parts.Length; i++)
@@ -76,8 +65,8 @@ public static class Ui
             var run = new Run { Text = parts[i] };
             if (i % 2 == 1)
             {
-                run.FontFamily = Fonts.Mono;
-                run.FontSize = size - 1;
+                run.FontFamily = OnyxFonts.Mono;
+                run.FontSize = OnyxText.Size(TextStyle.Mono);
             }
             block.Inlines.Add(run);
         }
@@ -91,14 +80,14 @@ public static class Ui
     {
         var card = new Border
         {
-            Background = Palette.SurfaceBrush,
-            BorderBrush = Palette.BorderBrush,
+            Background = OnyxTheme.SurfaceBrush,
+            BorderBrush = OnyxTheme.BorderBrush,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(Radius),
             Padding = padding,
             Child = child,
         };
-        if (Palette.IsLight) Elevate(card, RestZ);
+        if (OnyxTheme.IsLight) Elevate(card, RestZ);
         if (hover) HoverLift(card);
         return card;
     }
@@ -144,14 +133,14 @@ public static class Ui
         // RenderTransform on an element that also has a TranslationTransition.
         card.PointerEntered += (_, _) =>
         {
-            card.BorderBrush = Palette.BorderBrightBrush;
-            if (Palette.IsLight) Elevate(card, HoverZ);
+            card.BorderBrush = OnyxTheme.BorderStrongBrush;
+            if (OnyxTheme.IsLight) Elevate(card, HoverZ);
             Slide(card, -lift, 200);
         };
         card.PointerExited += (_, _) =>
         {
-            card.BorderBrush = Palette.BorderBrush;
-            if (Palette.IsLight) Elevate(card, RestZ);
+            card.BorderBrush = OnyxTheme.BorderBrush;
+            if (OnyxTheme.IsLight) Elevate(card, RestZ);
             Slide(card, 0, 200);
         };
     }
@@ -166,7 +155,7 @@ public static class Ui
 
     private static void Slide(UIElement element, double to, int ms)
     {
-        if (!Motion.Enabled)
+        if (!OnyxMotion.Enabled)
         {
             Transform(element).Y = to;
             return;
@@ -195,12 +184,12 @@ public static class Ui
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var titles = new StackPanel();
-        var titleBlock = Text(title, 20.8, 600, spacing: -0.02);
+        var titleBlock = Text(title, TextStyle.H2, 600, spacing: -0.02);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(titleBlock, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
         titles.Children.Add(titleBlock);
         if (subtitle is not null)
         {
-            var sub = Paragraph(subtitle, 15, Palette.TextMutedBrush);
+            var sub = Paragraph(subtitle, OnyxTheme.TextDimBrush);
             sub.Margin = new Thickness(0, 5, 0, 0);
             titles.Children.Add(sub);
         }
@@ -235,21 +224,21 @@ public static class Ui
     public enum BadgeKind { Plain, Ok, Bad, Accent }
 
     /// <summary>The small rounded label: a run's status, an app's kind ("store", "service").</summary>
-    public static Border Badge(string text, BadgeKind kind = BadgeKind.Plain, double size = 13, Thickness? padding = null)
+    public static Border Badge(string text, BadgeKind kind = BadgeKind.Plain, Thickness? padding = null)
     {
         var (fg, bg, border) = kind switch
         {
-            BadgeKind.Ok => (Palette.GoodBrush, Palette.GoodDimBrush, Palette.TransparentBrush),
-            BadgeKind.Bad => (Palette.WarnBrush, Palette.WarnDimBrush, Palette.TransparentBrush),
-            BadgeKind.Accent => (Palette.AccentBrightBrush, Palette.AccentDimBrush, Palette.TransparentBrush),
-            _ => (Palette.TextMutedBrush, Palette.TransparentBrush, Palette.BorderBrightBrush),
+            BadgeKind.Ok => (OnyxTheme.SuccessBrush, OnyxTheme.SuccessDimBrush, OnyxTheme.TransparentBrush),
+            BadgeKind.Bad => (OnyxTheme.DangerBrush, OnyxTheme.DangerDimBrush, OnyxTheme.TransparentBrush),
+            BadgeKind.Accent => (OnyxTheme.AccentBrightBrush, OnyxTheme.AccentDimBrush, OnyxTheme.TransparentBrush),
+            _ => (OnyxTheme.TextDimBrush, OnyxTheme.TransparentBrush, OnyxTheme.BorderStrongBrush),
         };
-        var label = Text(text, size, 600, fg, selectable: false);
+        var label = Text(text, TextStyle.Caption, 600, fg, selectable: false);
         return new Border
         {
             Padding = padding ?? new Thickness(9.6, 3, 9.6, 3.5),
             // Half the height: WinUI does not clamp an oversized radius as CSS does.
-            CornerRadius = new CornerRadius(size),
+            CornerRadius = new CornerRadius(OnyxText.Size(TextStyle.Caption)),
             BorderBrush = border,
             BorderThickness = new Thickness(1),
             Background = bg,
@@ -258,32 +247,13 @@ public static class Ui
         };
     }
 
-    /// <summary>
-    /// A range chip. The active one is SOLID: accent-fill with white text
-    /// (4.62:1) and a glow - never the plain accent with white (3.87:1).
-    /// </summary>
-    public static Button Chip(string text, bool active, double size = 15)
+    /// <summary>A chip: Onyx's (<see cref="Controls.OnyxChip"/>), with the light theme's lift.</summary>
+    public static Button Chip(string text, bool active, bool small = false)
     {
-        var label = Text(text, size, 500, active ? Palette.OnAccentFillBrush : Palette.TextMutedBrush, selectable: false);
-        var chip = new Button
-        {
-            Content = label,
-            Padding = new Thickness(13.6, 5.4, 13.6, 6.4),
-            MinWidth = 0,
-            CornerRadius = new CornerRadius(16),
-            BorderThickness = new Thickness(1),
-            Background = active ? Palette.AccentFillBrush : Palette.TransparentBrush,
-            BorderBrush = active ? Palette.AccentFillBrush : Palette.BorderBrightBrush,
-        };
-        chip.Resources["ButtonBackgroundPointerOver"] = active ? Palette.AccentFillBrush : Palette.TransparentBrush;
-        chip.Resources["ButtonBackgroundPressed"] = active ? Palette.AccentFillBrush : Palette.TransparentBrush;
-        chip.Resources["ButtonBorderBrushPointerOver"] = active ? Palette.AccentFillBrush : Palette.TextFaintBrush;
-        chip.Resources["ButtonBorderBrushPressed"] = active ? Palette.AccentFillBrush : Palette.TextFaintBrush;
-        chip.PointerEntered += (_, _) => { if (!active) label.Foreground = Palette.TextBrush; };
-        chip.PointerExited += (_, _) => { if (!active) label.Foreground = Palette.TextMutedBrush; };
+        var chip = Controls.OnyxChip.Of(text, active, small);
         chip.TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(180) };
-        chip.PointerEntered += (_, _) => chip.Translation = new Vector3(0, -1, Palette.IsLight ? 6 : 0);
-        if (Palette.IsLight) chip.Shadow = Shadow();
+        chip.PointerEntered += (_, _) => { if (chip.IsEnabled) chip.Translation = new Vector3(0, -1, OnyxTheme.IsLight ? 6 : 0); };
+        if (OnyxTheme.IsLight) chip.Shadow = Shadow();
         chip.PointerExited += (_, _) => chip.Translation = Vector3.Zero;
         return chip;
     }
@@ -292,7 +262,7 @@ public static class Ui
     public static Grid ShareBar(double fraction, Brush fill, double height = 6, int delayMs = 0)
     {
         var grid = new Grid { Height = height, VerticalAlignment = VerticalAlignment.Center };
-        grid.Children.Add(new Border { Background = Palette.InsetBrush, CornerRadius = new CornerRadius(height / 2) });
+        grid.Children.Add(new Border { Background = OnyxTheme.SurfaceInsetBrush, CornerRadius = new CornerRadius(height / 2) });
         var bar = new Border
         {
             Background = fill,
@@ -308,7 +278,7 @@ public static class Ui
     /// <summary>Grows an element in from its left edge (the web's `grow` keyframes).</summary>
     public static void GrowX(FrameworkElement element, int ms, int delayMs = 0)
     {
-        if (!Motion.Enabled) return;
+        if (!OnyxMotion.Enabled) return;
         var scale = new ScaleTransform { ScaleX = 0 };
         element.RenderTransform = scale;
         var story = new Storyboard();
@@ -332,7 +302,7 @@ public static class Ui
     /// </summary>
     public static Button InfoTip(string label, string text)
     {
-        var glyph = Text("i", 11, 700, Palette.TextFaintBrush, selectable: false);
+        var glyph = Text("i", TextStyle.Caption, 700, OnyxTheme.TextFaintBrush, selectable: false);
         glyph.HorizontalAlignment = HorizontalAlignment.Center;
         glyph.VerticalAlignment = VerticalAlignment.Center;
         var button = new Button
@@ -342,20 +312,20 @@ public static class Ui
             MinWidth = 0,
             MinHeight = 0,
             Padding = new Thickness(0),
-            Background = Palette.TransparentBrush,
-            BorderBrush = Palette.BorderBrightBrush,
+            Background = OnyxTheme.TransparentBrush,
+            BorderBrush = OnyxTheme.BorderStrongBrush,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8.5),
             Content = glyph,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(6, 0, 0, 0),
         };
-        button.Resources["ButtonBackgroundPointerOver"] = Palette.TransparentBrush;
-        button.Resources["ButtonBackgroundPressed"] = Palette.TransparentBrush;
-        button.Resources["ButtonBorderBrushPointerOver"] = Palette.AccentBrush;
-        button.Resources["ButtonBorderBrushPressed"] = Palette.AccentBrush;
-        button.PointerEntered += (_, _) => glyph.Foreground = Palette.AccentBrush;
-        button.PointerExited += (_, _) => glyph.Foreground = Palette.TextFaintBrush;
+        button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.TransparentBrush;
+        button.Resources["ButtonBackgroundPressed"] = OnyxTheme.TransparentBrush;
+        button.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.AccentBrush;
+        button.Resources["ButtonBorderBrushPressed"] = OnyxTheme.AccentBrush;
+        button.PointerEntered += (_, _) => glyph.Foreground = OnyxTheme.AccentBrush;
+        button.PointerExited += (_, _) => glyph.Foreground = OnyxTheme.TextFaintBrush;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetFullDescription(button, text);
         ToolTipService.SetToolTip(button, TipContent(text));
@@ -366,14 +336,14 @@ public static class Ui
     /// <summary>A tooltip body in the explainer style: 290px wide, muted text.</summary>
     public static ToolTip TipContent(string text)
     {
-        var block = Text(text, 13, 400, Palette.TextMutedBrush, wrap: true);
+        var block = Text(text, TextStyle.Caption, 400, OnyxTheme.TextDimBrush, wrap: true);
         block.LineHeight = 20;
         return new ToolTip
         {
             Content = block,
             MaxWidth = 320,
-            Background = Palette.TooltipBgBrush,
-            BorderBrush = Palette.BorderBrightBrush,
+            Background = OnyxTheme.PopoverBrush,
+            BorderBrush = OnyxTheme.BorderStrongBrush,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(RadiusSmall),
             Padding = new Thickness(13, 11, 13, 11),
@@ -408,40 +378,40 @@ public static class Ui
     /* ------------------------------------------------------------ Buttons */
 
     /// <summary>The outlined button. <paramref name="primary"/> is the accent one (Refresh).</summary>
-    public static Button Button(object content, bool primary = false, double fontSize = 15, Thickness? padding = null)
+    public static Button Button(object content, bool primary = false, Thickness? padding = null)
     {
         var button = new Button
         {
             Content = NoSelect(content),
-            FontFamily = Fonts.Sans,
-            FontSize = fontSize,
-            FontWeight = Fonts.Weight(570),
+            FontFamily = OnyxFonts.Sans,
+            FontSize = OnyxText.Size(TextStyle.Small),
+            FontWeight = OnyxFonts.Weight(570),
             Padding = padding ?? new Thickness(19, 10, 19, 10),
             CornerRadius = new CornerRadius(RadiusSmall),
             BorderThickness = new Thickness(1),
-            Background = primary ? Palette.AccentDimBrush : Palette.SurfaceBrush,
-            BorderBrush = primary ? Palette.AccentBorderStrongBrush : Palette.BorderBrightBrush,
-            Foreground = primary ? Palette.AccentBrightBrush : Palette.TextBrush,
+            Background = primary ? OnyxTheme.AccentDimBrush : OnyxTheme.SurfaceBrush,
+            BorderBrush = primary ? OnyxTheme.AccentGlowBrush : OnyxTheme.BorderStrongBrush,
+            Foreground = primary ? OnyxTheme.AccentBrightBrush : OnyxTheme.TextBrush,
         };
-        button.Resources["ButtonBackgroundPointerOver"] = primary ? Palette.AccentDimBrush : Palette.SurfaceHoverBrush;
-        button.Resources["ButtonBackgroundPressed"] = primary ? Palette.AccentDimBrush : Palette.SurfaceHoverBrush;
-        button.Resources["ButtonBorderBrushPointerOver"] = Palette.AccentBrush;
-        button.Resources["ButtonBorderBrushPressed"] = Palette.AccentBrush;
-        button.Resources["ButtonForegroundPointerOver"] = primary ? Palette.AccentBrightBrush : Palette.TextBrush;
-        button.Resources["ButtonForegroundPressed"] = primary ? Palette.AccentBrightBrush : Palette.TextBrush;
-        button.Resources["ButtonBackgroundDisabled"] = primary ? Palette.AccentDimBrush : Palette.SurfaceBrush;
-        button.Resources["ButtonBorderBrushDisabled"] = primary ? Palette.AccentBorderStrongBrush : Palette.BorderBrightBrush;
-        button.Resources["ButtonForegroundDisabled"] = primary ? Palette.AccentBrightBrush : Palette.TextMutedBrush;
+        button.Resources["ButtonBackgroundPointerOver"] = primary ? OnyxTheme.AccentDimBrush : OnyxTheme.SurfaceHoverBrush;
+        button.Resources["ButtonBackgroundPressed"] = primary ? OnyxTheme.AccentDimBrush : OnyxTheme.SurfaceHoverBrush;
+        button.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.AccentBrush;
+        button.Resources["ButtonBorderBrushPressed"] = OnyxTheme.AccentBrush;
+        button.Resources["ButtonForegroundPointerOver"] = primary ? OnyxTheme.AccentBrightBrush : OnyxTheme.TextBrush;
+        button.Resources["ButtonForegroundPressed"] = primary ? OnyxTheme.AccentBrightBrush : OnyxTheme.TextBrush;
+        button.Resources["ButtonBackgroundDisabled"] = primary ? OnyxTheme.AccentDimBrush : OnyxTheme.SurfaceBrush;
+        button.Resources["ButtonBorderBrushDisabled"] = primary ? OnyxTheme.AccentGlowBrush : OnyxTheme.BorderStrongBrush;
+        button.Resources["ButtonForegroundDisabled"] = primary ? OnyxTheme.AccentBrightBrush : OnyxTheme.TextDimBrush;
         button.TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(180) };
-        button.PointerEntered += (_, _) => { if (button.IsEnabled) button.Translation = new Vector3(0, -1, Palette.IsLight ? 6 : 0); };
-        if (Palette.IsLight) button.Shadow = Shadow();
+        button.PointerEntered += (_, _) => { if (button.IsEnabled) button.Translation = new Vector3(0, -1, OnyxTheme.IsLight ? 6 : 0); };
+        if (OnyxTheme.IsLight) button.Shadow = Shadow();
         button.PointerExited += (_, _) => button.Translation = Vector3.Zero;
         return button;
     }
 
     /// <summary>
     /// Gives every item of a menu, submenus included, hover and press fills
-    /// that follow the app's theme (see <see cref="Palette.MenuHoverBrush"/>).
+    /// that follow the app's theme (see <see cref="OnyxTheme.SurfaceHoverBrush"/>).
     /// Call once the items are added, on every <see cref="MenuFlyout"/>.
     /// </summary>
     public static MenuFlyout Menu(MenuFlyout flyout)
@@ -453,10 +423,10 @@ public static class Ui
                 // Toggle and radio items read the Toggle keys; a submenu its own.
                 foreach (var kind in new[] { "MenuFlyoutItem", "ToggleMenuFlyoutItem", "MenuFlyoutSubItem" })
                 {
-                    item.Resources[$"{kind}BackgroundPointerOver"] = Palette.MenuHoverBrush;
-                    item.Resources[$"{kind}BackgroundPressed"] = Palette.MenuPressedBrush;
+                    item.Resources[$"{kind}BackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
+                    item.Resources[$"{kind}BackgroundPressed"] = OnyxTheme.SurfaceHoverBrush;
                 }
-                item.Resources["MenuFlyoutSubItemBackgroundSubMenuOpened"] = Palette.MenuHoverBrush;
+                item.Resources["MenuFlyoutSubItemBackgroundSubMenuOpened"] = OnyxTheme.SurfaceHoverBrush;
                 if (item is MenuFlyoutSubItem sub) Style(sub.Items);
             }
         }
@@ -475,26 +445,26 @@ public static class Ui
         var r = dialog.Resources;
         foreach (var state in new[] { "", "PointerOver", "Pressed" })
         {
-            r[$"AccentButtonBackground{state}"] = Palette.AccentFillBrush;
-            r[$"AccentButtonForeground{state}"] = Palette.OnAccentFillBrush;
-            r[$"AccentButtonBorderBrush{state}"] = Palette.AccentFillBrush;
+            r[$"AccentButtonBackground{state}"] = OnyxTheme.AccentFillBrush;
+            r[$"AccentButtonForeground{state}"] = OnyxTheme.OnAccentBrush;
+            r[$"AccentButtonBorderBrush{state}"] = OnyxTheme.AccentFillBrush;
         }
-        r["TextControlBorderBrushFocused"] = Palette.AccentBrush;
+        r["TextControlBorderBrushFocused"] = OnyxTheme.AccentBrush;
         return dialog;
     }
 
     /// <summary>A text link in the accent colour, like "← All projects".</summary>
-    public static HyperlinkButton Link(string text, Action onClick, double size = 14.5, Brush? brush = null)
+    public static HyperlinkButton Link(string text, Action onClick, Brush? brush = null, TextStyle style = TextStyle.Small)
     {
         var link = new HyperlinkButton
         {
-            Content = Text(text, size, 400, brush ?? Palette.TextMutedBrush, selectable: false),
+            Content = Text(text, style, 400, brush ?? OnyxTheme.TextDimBrush, selectable: false),
             Padding = new Thickness(0),
             Margin = new Thickness(0),
-            Background = Palette.TransparentBrush,
+            Background = OnyxTheme.TransparentBrush,
         };
-        link.Resources["HyperlinkButtonBackgroundPointerOver"] = Palette.TransparentBrush;
-        link.Resources["HyperlinkButtonBackgroundPressed"] = Palette.TransparentBrush;
+        link.Resources["HyperlinkButtonBackgroundPointerOver"] = OnyxTheme.TransparentBrush;
+        link.Resources["HyperlinkButtonBackgroundPressed"] = OnyxTheme.TransparentBrush;
         link.Click += (_, _) => onClick();
         return link;
     }
@@ -507,7 +477,7 @@ public static class Ui
     /// </summary>
     public static void Rise(UIElement element, int delayMs = 0)
     {
-        if (!Motion.Enabled) return;
+        if (!OnyxMotion.Enabled) return;
         var transform = Transform(element);
         transform.Y = 14;
         element.Opacity = 0;
@@ -529,23 +499,3 @@ public static class Ui
     }
 }
 
-/// <summary>Whether the system allows animation (Settings, Accessibility, Visual effects).</summary>
-public static class Motion
-{
-    private static readonly Windows.UI.ViewManagement.UISettings Settings = new();
-
-    public static bool Enabled
-    {
-        get
-        {
-            try
-            {
-                return Settings.AnimationsEnabled;
-            }
-            catch
-            {
-                return true;
-            }
-        }
-    }
-}

@@ -1,4 +1,4 @@
-using DataUsage.App.Charts;
+using DataUsage.App.Charting;
 using DataUsage.App.Controls;
 using DataUsage.App.Theme;
 using DataUsage.Core.Query;
@@ -30,6 +30,7 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
 
     // Daily usage's own range; every other figure covers all history.
     private int _range = Scope.DefaultChartDays;
+    private int _rhythmRange = Scope.DefaultChartDays;
 
     public void Load()
     {
@@ -76,10 +77,10 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
         var app = _app;
         var state = ctx.State;
         var phone = state.Phone is not null;
-        var color = Palette.App(state.Colors, app.Name);
+        var color = AppTheme.App(state.Colors, app.Name);
         var mark = AppIconView.Create(app.Name, state.Colors, state.Icons, 30);
         // Rename, recolour and the logo; hiding and merging belong to By App.
-        var menu = AppActions.Menu(ctx, app.Key, app.Name, app.BaseName, alwaysVisible: true, size: 17);
+        var menu = AppActions.Menu(ctx, app.Key, app.Name, app.BaseName, alwaysVisible: true);
         var head = Parts.PageHead(app.Name,
             $"{(app.First is { } f && app.Last is { } l ? $"{Format.DayShort(f)} – {Format.DayShort(l)} · " : "")}{app.Days} active days · {Format.Count(app.Rows)} records",
             before: back, titleExtra: mark);
@@ -90,10 +91,10 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
         var t = app.Totals;
         double Of(long part) => t.Total > 0 ? (double)part / t.Total * 100 : 0;
         var cards = Parts.Grid(215,
-            Parts.FigureCard("Total", Parts.BytesValue(t.Total, Palette.AccentBrightBrush, 34), $"{Format.Percent(app.Share)} of all attributed traffic"),
-            Parts.FigureCard("Downloaded", Parts.BytesValue(t.Received, null, 34), $"{Format.Percent(Of(t.Received))} of this app", 60),
-            Parts.FigureCard("Uploaded", Parts.BytesValue(t.Sent, null, 34), $"{Format.Percent(Of(t.Sent))} of this app", 120),
-            Parts.FigureCard("Per active day", Parts.BytesValue(app.Days > 0 ? t.Total / app.Days : 0, null, 34), $"across {app.Days} days", 180));
+            Parts.FigureCard("Total", Parts.BytesValue(t.Total, OnyxTheme.AccentBrightBrush), $"{Format.Percent(app.Share)} of all attributed traffic"),
+            Parts.FigureCard("Downloaded", Parts.BytesValue(t.Received, null), $"{Format.Percent(Of(t.Received))} of this app", 60),
+            Parts.FigureCard("Uploaded", Parts.BytesValue(t.Sent, null), $"{Format.Percent(Of(t.Sent))} of this app", 120),
+            Parts.FigureCard("Per active day", Parts.BytesValue(app.Days > 0 ? t.Total / app.Days : 0, null), $"across {app.Days} days", 180));
         cards.Margin = new Thickness(0, 0, 0, 18.4);
         page.Children.Add(cards);
 
@@ -110,6 +111,13 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
         page.Children.Add(Ui.Panel("Daily usage",
             peak is null ? "Nothing moved in this range" : $"Heaviest day {Format.DayShort(peak.Date)} · {Format.Bytes(peak.Total!.Value)}",
             range, DownUpBarChart.Daily(shownDays)));
+        // After the daily chart, as on the web's app page. A collected day the
+        // app was idle is 0 in its series, a day never collected null.
+        page.Children.Add(Parts.Rhythm(app.Daily, _rhythmRange, d =>
+        {
+            _rhythmRange = d;
+            ctx.Redraw();
+        }));
         page.Children.Add(OverviewPage.HourPanel(app.Hourly, phone ? "Local time on the phone, in Android's two-hour buckets" : "Local time, summed over all history"));
 
         if (app.Networks.Count > 0)
@@ -118,7 +126,7 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
             var table = new DataTable([new("Network"), new("Total"), new("Share", Width: 380, Left: true)]) { RowPadding = 11 };
             foreach (var n in app.Networks)
             {
-                var bar = Ui.ShareBar((double)n.Bytes / Math.Max(1, max), n.Label.EndsWith(", unnamed") || n.Label == "Unknown network" ? Palette.TextFaintBrush : Palette.AccentBrush);
+                var bar = Ui.ShareBar((double)n.Bytes / Math.Max(1, max), n.Label.EndsWith(", unnamed") || n.Label == "Unknown network" ? OnyxTheme.TextFaintBrush : OnyxTheme.AccentBrush);
                 bar.Tag = "stretch";
                 bar.HorizontalAlignment = HorizontalAlignment.Stretch;
                 table.AddRow([DataTable.Cell(n.Label, numeric: false), DataTable.Cell(Format.Bytes(n.Bytes)), bar]);
@@ -132,24 +140,24 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
         {
             var max = app.Members.Max(m => m.Bytes);
             var userMerged = app.Members.Any(m => m.MergedFrom is not null);
-            List<Column> columns = [new(phone ? "App" : "Program"), new("Active days"), new("Total"), new($"Share of {app.Name}", Width: 280, Left: true)];
+            List<Controls.Column> columns = [new(phone ? "App" : "Program"), new("Active days"), new("Total"), new($"Share of {app.Name}", Width: 280, Left: true)];
             if (userMerged) columns.Add(new("", Width: 54));
             var table = new DataTable(columns) { RowPadding = 11 };
             foreach (var m in app.Members)
             {
                 var name = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9 };
                 name.Children.Add(AppIconView.Create(m.Name, state.Colors, state.Icons, 16, colorName: app.Name));
-                name.Children.Add(Ui.Text(m.Name, 15.5));
+                name.Children.Add(Ui.Text(m.Name, TextStyle.Small));
                 if (m.MergedFrom is { } from)
                 {
-                    var badge = Ui.Badge("merged", size: 11.2, padding: new Thickness(7, 1.5, 7, 2));
+                    var badge = Ui.Badge("merged", padding: new Thickness(7, 1.5, 7, 2));
                     Ui.SetTip(badge, $"Merged by you, from {from.Name}");
                     name.Children.Add(badge);
                 }
                 var bar = Ui.ShareBar((double)m.Bytes / Math.Max(1, max), new SolidColorBrush(color));
                 bar.Tag = "stretch";
                 bar.HorizontalAlignment = HorizontalAlignment.Stretch;
-                List<UIElement?> cells = [name, DataTable.Cell(Format.Count(m.Days), Palette.TextMutedBrush), DataTable.Cell(Format.Bytes(m.Bytes), weight: 600), bar];
+                List<UIElement?> cells = [name, DataTable.Cell(Format.Count(m.Days), OnyxTheme.TextDimBrush), DataTable.Cell(Format.Bytes(m.Bytes), weight: 600), bar];
                 if (userMerged) cells.Add(m.MergedFrom is { } source ? AppActions.Separate(ctx, source.Key, source.Name) : null);
                 table.AddRow(cells);
             }
@@ -164,14 +172,14 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
             // Android counts traffic per uid, and several packages can share
             // one, so their bytes cannot be split. The first names the uid.
             var pkgs = new DataTable([new("Package"), new("Label", Left: true)]) { RowPadding = 10 };
-            foreach (var id in app.Identities) pkgs.AddRow([Parts.MonoCell(id.Identity, Palette.TextMutedBrush, 13), DataTable.Cell(id.Kind, Palette.TextMutedBrush, numeric: false)]);
+            foreach (var id in app.Identities) pkgs.AddRow([Parts.MonoCell(id.Identity, OnyxTheme.TextDimBrush), DataTable.Cell(id.Kind, OnyxTheme.TextDimBrush, numeric: false)]);
             page.Children.Add(Ui.Panel("Packages",
                 $"{app.Identities.Count} packages share this app's uid. Android counts the uid, not the package, so their traffic cannot be split; the app is named after the first.", null, pkgs.Build()));
         }
         else if (!phone && app.Identities.Count > 1)
         {
             var ids = new DataTable([new("SRUM identity"), new("Total")]) { RowPadding = 10 };
-            foreach (var id in app.Identities) ids.AddRow([Parts.MonoCell(id.Identity, Palette.TextMutedBrush, 13), DataTable.Cell(Format.Bytes(id.Bytes))]);
+            foreach (var id in app.Identities) ids.AddRow([Parts.MonoCell(id.Identity, OnyxTheme.TextDimBrush), DataTable.Cell(Format.Bytes(id.Bytes))]);
             page.Children.Add(Ui.Panel("Grouped from",
                 $"{app.Identities.Count} raw SRUM identities are grouped under this app - usually different installed versions.", null, ids.Build()));
         }

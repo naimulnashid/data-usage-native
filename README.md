@@ -22,15 +22,15 @@ encrypted cloud inbox.
 
 Every page, top to bottom, in the dark theme and the light one. **Every number
 is invented**: the history comes from `datausage demo-data`, and the pictures
-from `tools\Capture-Views.ps1` (see [Development](#development)). Each image
+from `scripts\Capture-Views.ps1` (see [Development](#development)). Each image
 follows your GitHub theme.
 
 <details open>
-<summary><b>Overview</b>: totals, trend, activity, daily by app, hour of day, the split, where it went</summary>
+<summary><b>Overview</b>: totals, trend, activity, by day of week and by month, daily by app, hour of day, the split, where it went</summary>
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/overview-light.webp">
-  <img src="docs/screenshots/overview.webp" alt="The overview, top to bottom: all-time, 30-day, 7-day and latest-day totals; the daily trend with points on spike days; the six-month activity heat map; daily usage by app with its 30-day range menu; hour of day; qBittorrent against everything else; and Wi-Fi against wired with each network on a ring">
+  <img src="docs/screenshots/overview.webp" alt="The overview, top to bottom: all-time, 30-day, 7-day and latest-day totals; the daily trend with points on spike days; the six-month activity heat map; the average day by day of week and by month, side by side; daily usage by app with its 30-day range menu; hour of day; qBittorrent against everything else; and Wi-Fi against wired with each network on a ring">
 </picture>
 
 </details>
@@ -56,11 +56,11 @@ follows your GitHub theme.
 </details>
 
 <details>
-<summary><b>App detail</b>: daily usage, hour of day, by network, merged programs, raw identities</summary>
+<summary><b>App detail</b>: daily usage, by day of week and by month, hour of day, by network</summary>
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/app-detail-light.webp">
-  <img src="docs/screenshots/app-detail.webp" alt="Microsoft Edge's page: its totals, daily usage with the heaviest day in its subtitle and a range menu, hour of day, traffic by network, the three programs merged into it, and the raw SRUM identities grouped under it">
+  <img src="docs/screenshots/app-detail.webp" alt="qBittorrent's page: its totals, daily usage with the heaviest day in its subtitle and a range menu, its average day by day of week and by month, hour of day, and traffic by network">
 </picture>
 
 </details>
@@ -79,18 +79,19 @@ follows your GitHub theme.
 
 - **Overview**: all-time, 30-day, 7-day and latest-day totals (up and down);
   the daily trend with the heaviest day and days well above trend marked; a
-  six-month activity heat map (Expand for the full history); daily traffic by
-  app; hour of day; an optional "one app vs everything else" split; and
+  six-month activity heat map (Expand for the full history); the average day
+  by day of week and by month (averages over collected days, never totals);
+  daily traffic by app; hour of day; an optional "one app vs everything else" split; and
   **where it went**: Wi-Fi against wired, and each network on a ring.
 - **By App**: the top 10 as download/upload bars, and every app as a table or a
   grid of cards. Hide an app you do not want listed, or merge one app into
   another (and separate it again). Apps with enough history open a detail
-  page: daily usage, hour of day, by network, the programs merged into it, and
-  the raw identities behind it.
+  page: daily usage, by day of week and by month, hour of day, by network, the
+  programs merged into it, and the raw identities behind it.
 - **Sync Status**: whether collection is actually running, the run history, and
   the two scheduled tasks as Windows reports them.
-- **Every page covers all history**; Daily by app and an app's Daily usage each
-  have a 7d / 30d / 90d / All menu, opening on 30d.
+- **Every page covers all history**; Daily by app, an app's Daily usage and By
+  day of week each have a 7d / 30d / 90d / All menu, opening on 30d.
 - **Names Windows would show**: versioned install folders, store package
   versions and service names fold into one app each, and the detail page lists
   what was merged.
@@ -126,7 +127,7 @@ powershell -ExecutionPolicy Bypass -File .\Install.ps1
 (`global.json` pins 10.0.100 or a later feature band). From the root of a clone:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\Install.ps1
+powershell -ExecutionPolicy Bypass -File scripts\Install.ps1
 ```
 
 Either way it installs a self-contained build to `%LOCALAPPDATA%\Programs\Data Usage`,
@@ -224,7 +225,8 @@ higher whenever the PC has used more than one. The per-network rows under
 ## Tech stack and architecture
 
 - **App**: WinUI 3 (Windows App SDK) on .NET 10, built in code rather than
-  XAML; charts are drawn on XAML shapes. H.NotifyIcon for the tray, Svg.Skia
+  XAML, on the Onyx design system (its tokens, type scale, charts, heat map,
+  pager, skeletons and tray menu); charts are drawn on XAML shapes. H.NotifyIcon for the tray, Svg.Skia
   for SVG logos, Geist for type. One exe runs as separate processes: the
   tray icon, which never loads WinUI; the window (`DataUsage.exe
   --dashboard`), which the tray starts; and each collector run
@@ -292,7 +294,7 @@ dotnet run --project src\DataUsage.Cli -- demo-data demo-data   # an invented hi
 
 ```powershell
 dotnet build src\DataUsage.App\DataUsage.App.csproj -c Debug -p:Platform=x64
-& tools\Capture-Views.ps1 -Views 'overview=overview,0' -FullPage 1440
+& scripts\Capture-Views.ps1 -Views 'overview=overview,0' -FullPage 1440
 ```
 
 `Capture-Views.ps1` writes PNGs to `screenshots\` (git-ignored); the README's
@@ -304,7 +306,7 @@ in `docs/screenshots/`, dark and `-light`. The demo's own theme is `Theme` in
 checks the SRUM reader field by field against
 [SrumECmd](https://ericzimmerman.github.io/)'s output for the same file.
 
-A **release build** is what `tools\Install.ps1` publishes: a self-contained
+A **release build** is what `scripts\Install.ps1` publishes: a self-contained
 `dotnet publish` of `src\DataUsage.App` in Release, into `publish\DataUsage`.
 
 ## Contributing, license and support

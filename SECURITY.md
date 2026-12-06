@@ -25,7 +25,7 @@ are local ones:
   read the SRUM snapshot the elevated task leaves behind. Anything that lets
   another local account read or alter that snapshot or the usage database is
   in scope.
-- **The installer and uninstaller** (`tools\Install.ps1`, `Uninstall.ps1`),
+- **The installer and uninstaller** (`scripts\Install.ps1`, `Uninstall.ps1`),
   which register the tasks behind one UAC prompt.
 
 Out of scope: anything requiring an already-elevated attacker, physical access

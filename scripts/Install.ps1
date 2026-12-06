@@ -15,7 +15,7 @@
      the program folder as its uninstall command - so it can be removed
      without this repo.
   4. Points the app at its data folder (-DataDir), unless one is already set.
-  5. Starts tools\Register-Tasks.ps1 elevated, which registers the collector
+  5. Starts scripts\Register-Tasks.ps1 elevated, which registers the collector
      (unelevated, every 15 minutes) and the snapshot task (the one elevated
      step). This is the UAC prompt. The snapshot task writes under
      -SnapshotRoot: by default DataUsageNative-snapshot at the root of the
@@ -29,9 +29,9 @@
   same folder and the history is back.
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File tools\Install.ps1
+  powershell -ExecutionPolicy Bypass -File scripts\Install.ps1
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File tools\Install.ps1 -Uninstall
+  powershell -ExecutionPolicy Bypass -File scripts\Install.ps1 -Uninstall
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\Install.ps1    # inside an extracted release zip
 #>
@@ -160,7 +160,7 @@ if (-not $SkipTasks) {
   $elevated = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$register`"", '-Exe', "`"$exe`"", '-UserSid', $sid)
   # The exported definitions are a record kept in a clone; a release zip has
   # nowhere to keep them.
-  if (-not $packaged) { $elevated += @('-ExportDir', "`"$(Join-Path $root 'tools\task')`"") }
+  if (-not $packaged) { $elevated += @('-ExportDir', "`"$(Join-Path $root 'scripts\task')`"") }
   if (-not $SnapshotRoot -and (Test-Path $location)) {
     # The data folder actually in use, which an earlier install or the setup
     # screen may have set to something other than -DataDir.

@@ -1,99 +1,97 @@
 using System.Drawing;
-using DataUsage.Core.Query;
-using DataUsage.Core.View;
 using H.NotifyIcon.Core;
+
+using DataUsage.Core.View;
 
 namespace DataUsage.App.State;
 
 /// <summary>
-/// The notification-area icon: the latest day's traffic in its tooltip, click
-/// to open, right-click for the menu. It belongs to the tray process
-/// (<see cref="TrayProcess"/>), which outlives the window. Collection never
-/// depends on it - the scheduled task collects either way - but the tray is
-/// what keeps the numbers and the problem notifications live.
+/// The notification-area icon for any app: left-click or double-click opens
+/// the window, right-click shows the standard menu from
+/// <see cref="TrayMenu.Build"/>. Lifted from Data Usage Native's TrayHost and
+/// made generic; the menu's order and wording are no longer the app's to choose.
 /// </summary>
+/// <remarks>
+/// Needs the H.NotifyIcon package. Copy this file and MenuTheme.cs into the
+/// app's State folder and change the namespace. Compiled here by Onyx.WinUI.csproj.
+/// </remarks>
 public sealed class TrayHost : IDisposable
 {
     private readonly TrayIconWithContextMenu _tray;
     private readonly Icon _icon;
-    private readonly PopupMenuItem _startAtLogin;
-    private readonly PopupMenuItem _autoRefresh;
-    private readonly PopupMenuItem _notify;
+    private readonly string _appName;
+    private readonly List<(PopupMenuItem Item, Func<bool> Checked)> _toggles = [];
 
+    /// <param name="trayId">A short fixed name for this app, for example "DataUsageNative.Tray".</param>
     /// <param name="onUi">Marshals a menu click, which arrives on the icon's thread, onto the UI thread.</param>
-    /// <param name="toggleAutoRefresh">Flips the setting and returns its new value; <paramref name="toggleNotify"/> likewise.</param>
-    public TrayHost(Action<Action> onUi, UiSettings settings, Action open, Action syncNow, Func<bool> toggleAutoRefresh, Func<bool> toggleNotify, Action exit)
+    public TrayHost(string trayId, TrayMenuSpec spec, Action<Action> onUi)
     {
+        _appName = spec.AppName;
         _icon = new Icon(Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico"), 16, 16);
+
         // The id is per exe path. Windows binds a tray icon's id to the exe
-        // that first registered it and silently refuses it from any other:
-        // once a Debug build had run, the installed app came up with no tray
-        // icon at all (HKCU\Control Panel\NotifyIconSettings held the Debug
-        // path), and closed to the tray it could not be brought back.
-        _tray = new TrayIconWithContextMenu($"DataUsageNative.Tray|{Environment.ProcessPath}")
+        // that first registered it and silently refuses it from any other, so
+        // a Debug build run from the repo would leave the installed app with
+        // no tray icon at all (rulebook: traps, "Windows and PowerShell").
+        _tray = new TrayIconWithContextMenu($"{trayId}|{Environment.ProcessPath}")
         {
             Icon = _icon.Handle,
-            ToolTip = "Data Usage",
+            ToolTip = spec.AppName,
         };
 
-        _startAtLogin = new PopupMenuItem("Start at login", (_, _) => onUi(() =>
-        {
-            try { StartupRegistration.Set(!StartupRegistration.IsEnabled); }
-            catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException) { }
-            _startAtLogin!.Checked = StartupRegistration.IsEnabled;
-        }))
-        { Checked = StartupRegistration.IsEnabled };
-
-        _autoRefresh = new PopupMenuItem("Refresh when new data lands", (_, _) => onUi(() => _autoRefresh!.Checked = toggleAutoRefresh()))
-        { Checked = settings.AutoRefresh };
-
-        _notify = new PopupMenuItem("Notify when collection fails", (_, _) => onUi(() => _notify!.Checked = toggleNotify()))
-        { Checked = settings.NotifyProblems };
-
-        _tray.ContextMenu = new PopupMenu
-        {
-            Items =
-            {
-                new PopupMenuItem("Open Data Usage", (_, _) => onUi(open)),
-                new PopupMenuItem("Sync now", (_, _) => onUi(syncNow)),
-                new PopupMenuSeparator(),
-                _autoRefresh,
-                _notify,
-                _startAtLogin,
-                new PopupMenuSeparator(),
-                new PopupMenuItem("Exit", (_, _) => onUi(exit)),
-            },
-        };
+        var menu = new PopupMenu();
+        foreach (var item in TrayMenu.Build(spec)) Add(menu.Items, item, onUi);
+        _tray.ContextMenu = menu;
 
         _tray.MessageWindow.MouseEventReceived += (_, e) =>
         {
-            if (e.MouseEvent is MouseEvent.IconLeftMouseUp or MouseEvent.IconDoubleClick) onUi(open);
+            if (e.MouseEvent is MouseEvent.IconLeftMouseUp or MouseEvent.IconDoubleClick) onUi(spec.Open);
         };
         _tray.Create();
+        // Without this the right-click menu ignores the app's light or dark theme.
         MenuTheme.Allow(_tray.MessageWindow.Handle);
     }
 
-    public void SyncChecks(UiSettings settings)
+    private void Add(ICollection<PopupItem> items, TrayItem item, Action<Action> onUi)
     {
-        _autoRefresh.Checked = settings.AutoRefresh;
-        _notify.Checked = settings.NotifyProblems;
-        _startAtLogin.Checked = StartupRegistration.IsEnabled;
+        switch (item.Kind)
+        {
+            case TrayItemKind.Separator:
+                items.Add(new PopupMenuSeparator());
+                break;
+            case TrayItemKind.Submenu:
+                var sub = new PopupSubMenu(item.Text);
+                foreach (var child in item.Items) Add(sub.Items, child, onUi);
+                items.Add(sub);
+                break;
+            case TrayItemKind.Toggle:
+                PopupMenuItem? toggle = null;
+                toggle = new PopupMenuItem(item.Text, (_, _) => onUi(() =>
+                {
+                    item.Run!();
+                    toggle!.Checked = item.Checked!();
+                }))
+                { Checked = item.Checked!() };
+                _toggles.Add((toggle, item.Checked!));
+                items.Add(toggle);
+                break;
+            default:
+                // The first item is what a double-click runs.
+                items.Add(new PopupMenuItem(item.Text, (_, _) => onUi(item.Run!)));
+                break;
+        }
     }
 
-    /// <summary>"Today: 2.62 GB (↓ 2.40 GB ↑ 220 MB)" - or the latest day held, named.</summary>
-    public void ShowStatus((string? Date, Totals Totals) latest, long failedRuns)
+    /// <summary>Re-reads every toggle, after a setting changed somewhere else.</summary>
+    public void SyncChecks()
     {
-        var lines = new List<string> { "Data Usage" };
-        if (latest is { Date: { } date, Totals: var t })
-        {
-            var today = DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd");
-            var label = date == today ? "Today" : Format.DayShort(date);
-            lines.Add($"{label}: {Format.Bytes(t.Total)}");
-            lines.Add($"↓ {Format.Bytes(t.Received)}  ↑ {Format.Bytes(t.Sent)}");
-        }
-        if (failedRuns > 0) lines.Add($"Last {failedRuns} collection(s) failed");
-        // The shell truncates a tray tooltip at 127 characters.
-        var text = string.Join("\n", lines);
+        foreach (var (item, isChecked) in _toggles) item.Checked = isChecked();
+    }
+
+    /// <summary>The app name, then up to a few lines of live status. The shell cuts a tooltip at 127 characters.</summary>
+    public void ShowStatus(params string[] lines)
+    {
+        var text = string.Join("\n", new[] { _appName }.Concat(lines.Where(l => l.Length > 0)));
         _tray.UpdateToolTip(text.Length > 127 ? text[..127] : text);
     }
 

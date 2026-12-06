@@ -31,7 +31,7 @@
   Starting a registered task needs no elevation, which is how the unelevated
   collector (and the app's Sync button) ask for a snapshot.
 
-  Both definitions are exported to tools\task\ as a record. They live in the
+  Both definitions are exported to scripts\task\ as a record. They live in the
   Windows task store on C:\, which a reset wipes; after a reset, re-run
   Install.ps1 (the XML's embedded user SID is this install's, and a reset
   makes a new one).
