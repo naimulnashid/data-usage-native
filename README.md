@@ -50,7 +50,7 @@ follows your GitHub theme.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/by-app-light.webp">
-  <img src="docs/screenshots/by-app.webp" alt="The By App page: the ten largest apps as stacked download and upload bars, above a sortable table of every app with sent, received, total and records, and the Table and Grid switch">
+  <img src="docs/screenshots/by-app.webp" alt="The By App page: the ten largest apps as stacked download and upload bars, above the search box and a sortable table of every app with sent, received, total and records, and the Table and Grid switch">
 </picture>
 
 </details>
@@ -80,13 +80,14 @@ follows your GitHub theme.
 - **Overview**: all-time, 30-day, 7-day and latest-day totals (up and down);
   the daily trend with the heaviest day and days well above trend marked; a
   six-month activity heat map (Expand for the full history); the average day
-  by day of week and by month (averages over collected days, never totals);
-  daily traffic by app; hour of day; an optional "one app vs everything else" split; and
+  hour of day; by day of week and by month (averages over collected days,
+  never totals); daily traffic by app; an optional "one app vs everything else" split; and
   **where it went**: Wi-Fi against wired, and each network on a ring.
 - **By App**: the top 10 as download/upload bars, and every app as a table or a
-  grid of cards. Hide an app you do not want listed, or merge one app into
+  grid of cards, with a search that also finds the apps folded away or hidden
+  (`/` or Ctrl+F). Hide an app you do not want listed, or merge one app into
   another (and separate it again). Apps with enough history open a detail
-  page: daily usage, by day of week and by month, hour of day, by network, the
+  page: daily usage, hour of day, by day of week and by month, by network, the
   programs merged into it, and the raw identities behind it.
 - **Sync Status**: whether collection is actually running, the run history, and
   the two scheduled tasks as Windows reports them.
@@ -200,6 +201,8 @@ folder). Set both, or a demo run writes into your real preferences.
   them again. A merged app is counted as part of the other everywhere, and that
   app's **Merged apps** card has a Separate button to undo it.
 - **Table or grid** on By App: the switch at the top right of the Apps card.
+- **Search** on By App: type in the box above the list, or press `/` or
+  Ctrl+F to reach it; Esc clears it.
 - **Click a Top 10 bar or a card** to open that app's page; **Backspace** goes
   back.
 - **Logos**: in the "..." menu choose **Set logo…** (or **Remove logo**), or

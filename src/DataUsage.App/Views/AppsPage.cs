@@ -30,6 +30,13 @@ public sealed class AppsPage(PageContext ctx) : IPage
     private bool _asc;
     private bool _expanded;
     private bool _showHidden;
+    // The search lives on the page, not in the tree: a sort, a save landing or
+    // a toggle rebuilds the tree, and the query and its focus survive that.
+    private string _query = "";
+    private TextBox? _box;
+    private bool _searchFocused;
+    /// <summary>Redraws the Apps list alone (Parts.Redrawable).</summary>
+    private Action? _refreshList;
 
     public void Load() => _data = ctx.State.Current!.ByApp(Scope.All);
 
@@ -58,38 +65,172 @@ public sealed class AppsPage(PageContext ctx) : IPage
         page.Children.Add(Ui.Panel("Top 10", null, null,
             new RankChart(top, scale.Bytes, scale.Tick, splitLabels: ("↓", "↑"), whole: "all named traffic",
                 open: b => ctx.Navigate(new Route(PageKind.App, b.Id)))));
-        page.Children.Add(Ui.Panel("Apps", null, ViewToggle(), List(data)));
+        // Table | Grid redraws this card alone; a sort, a toggle under the list
+        // or a letter typed redraws the list alone. Neither re-queries.
+        page.Children.Add(Parts.Redrawable((redraw, rise) =>
+        {
+            var apps = new StackPanel();
+            apps.Children.Add(SearchBox());
+            apps.Children.Add(Parts.Redrawable((list, listRise) =>
+            {
+                _refreshList = list;
+                return List(data, rise && listRise);
+            }));
+            return Ui.Panel("Apps", null, ViewToggle(redraw), apps, rise);
+        }));
         return page;
     }
 
-    /// <summary>Table or Grid, remembered with the app's preferences.</summary>
-    private StackPanel ViewToggle()
+    public bool FocusSearch()
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        foreach (var (view, label, glyph) in new[] { ("table", "Table", ""), ("grid", "Grid", "") })
+        if (_box is not { IsLoaded: true } box) return false;
+        box.Focus(FocusState.Keyboard);
+        box.SelectAll();
+        return true;
+    }
+
+    /// <summary>
+    /// The full-width search row at the top of the list: a magnifier, the
+    /// field, and a clear button once something is typed. Typing redraws the
+    /// list only, never the page, so the Top 10 stays and the field keeps the
+    /// keyboard.
+    /// </summary>
+    private Grid SearchBox()
+    {
+        var row = new Grid { Margin = new Thickness(0, 0, 0, 16) };
+        var box = new TextBox
         {
-            var active = ctx.State.AppsView == view;
-            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
-            content.Children.Add(new FontIcon { Glyph = glyph, FontSize = 13, Foreground = active ? OnyxTheme.OnAccentBrush : OnyxTheme.TextDimBrush, VerticalAlignment = VerticalAlignment.Center });
-            content.Children.Add(Ui.Text(label, TextStyle.Small, 500, active ? OnyxTheme.OnAccentBrush : OnyxTheme.TextDimBrush, selectable: false));
-            var chip = Ui.Chip("", active, small: true);
-            chip.Content = content;
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(chip, $"Show apps as a {view}");
-            chip.Click += (_, _) =>
-            {
-                if (ctx.State.AppsView == view) return;
-                ctx.State.AppsView = view;
-                ctx.Redraw();
-            };
-            row.Children.Add(chip);
+            Text = _query,
+            PlaceholderText = "Search apps",
+            MinHeight = 0,
+            Padding = new Thickness(36, 8, 38, 8),
+            FontFamily = OnyxFonts.Sans,
+            FontSize = OnyxText.Size(TextStyle.Small),
+            CornerRadius = new CornerRadius(OnyxMetrics.RadiusSm),
+            BorderThickness = new Thickness(1),
+            Background = OnyxTheme.SurfaceInsetBrush,
+            BorderBrush = OnyxTheme.BorderInputBrush,
+            Foreground = OnyxTheme.TextBrush,
+            PlaceholderForeground = OnyxTheme.TextFaintBrush,
+            SelectionHighlightColor = OnyxTheme.AccentBrush,
+            IsSpellCheckEnabled = false,
+            IsTextPredictionEnabled = false,
+        };
+        foreach (var state in new[] { "", "PointerOver", "Focused" })
+        {
+            box.Resources[$"TextControlBackground{state}"] = OnyxTheme.SurfaceInsetBrush;
+            box.Resources[$"TextControlForeground{state}"] = OnyxTheme.TextBrush;
+            box.Resources[$"TextControlPlaceholderForeground{state}"] = OnyxTheme.TextFaintBrush;
+            box.Resources[$"TextControlBorderBrush{state}"] = state == "Focused" ? OnyxTheme.AccentBrush : OnyxTheme.BorderInputBrush;
         }
+        // WinUI thickens the bottom edge of a focused field; here the whole edge turns accent instead.
+        box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(1);
+        // Its own clear button stands in for WinUI's, which shows only while focused.
+        box.Resources["TextControlButtonForeground"] = OnyxTheme.TransparentBrush;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, "Search apps");
+        row.Children.Add(box);
+
+        row.Children.Add(new FontIcon
+        {
+            Glyph = "",
+            FontSize = 14,
+            Foreground = OnyxTheme.TextFaintBrush,
+            Margin = new Thickness(13, 0, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+            IsHitTestVisible = false,
+        });
+
+        var clear = new Button
+        {
+            Content = new FontIcon { Glyph = "", FontSize = 12, Foreground = OnyxTheme.TextDimBrush },
+            Width = 28,
+            Height = 28,
+            Padding = new Thickness(0),
+            MinWidth = 0,
+            MinHeight = 0,
+            Margin = new Thickness(0, 0, 5, 0),
+            CornerRadius = new CornerRadius(6),
+            Background = OnyxTheme.TransparentBrush,
+            BorderThickness = new Thickness(0),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+            Visibility = _query.Length > 0 ? Visibility.Visible : Visibility.Collapsed,
+        };
+        clear.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
+        clear.Resources["ButtonBackgroundPressed"] = OnyxTheme.SurfaceHoverBrush;
+        Ui.SetTip(clear, "Clear search");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(clear, "Clear search");
+        clear.Click += (_, _) =>
+        {
+            box.Text = "";
+            box.Focus(FocusState.Programmatic);
+        };
+        row.Children.Add(clear);
+
+        box.TextChanged += (_, _) =>
+        {
+            if (box.Text == _query) return;
+            _query = box.Text;
+            clear.Visibility = _query.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            _refreshList?.Invoke();
+        };
+        // Esc empties the field first, then leaves it.
+        box.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != global::Windows.System.VirtualKey.Escape) return;
+            e.Handled = true;
+            if (box.Text.Length > 0) box.Text = "";
+            else Blur(box);
+        };
+        box.GotFocus += (s, _) => { if (ReferenceEquals(s, _box)) _searchFocused = true; };
+        box.LostFocus += (s, _) => { if (ReferenceEquals(s, _box)) _searchFocused = false; };
+        // A rebuild while typing (a save landing, Table | Grid) hands the keyboard to the new field.
+        if (_searchFocused)
+            box.Loaded += (_, _) =>
+            {
+                box.Focus(FocusState.Programmatic);
+                box.SelectionStart = box.Text.Length;
+            };
+        _box = box;
         return row;
     }
 
-    private StackPanel List(ByAppData data)
+    /// <summary>
+    /// Takes the keyboard out of the field. Nothing on the page around it takes
+    /// focus, so the page's scroller does, which leaves the arrow keys scrolling.
+    /// </summary>
+    private static void Blur(DependencyObject from)
+    {
+        for (var d = VisualTreeHelper.GetParent(from); d is not null; d = VisualTreeHelper.GetParent(d))
+        {
+            if (d is not ScrollViewer scroller) continue;
+            scroller.IsTabStop = true;
+            scroller.UseSystemFocusVisuals = false;
+            scroller.Focus(FocusState.Programmatic);
+            return;
+        }
+    }
+
+    /// <summary>Table or Grid, remembered with the app's preferences.</summary>
+    private Border ViewToggle(Action redraw) =>
+        Parts.Switch([("table", "Table", "", "Show apps as a table"), ("grid", "Grid", "", "Show apps as a grid")], ctx.State.AppsView, view =>
+        {
+            ctx.State.AppsView = view;
+            redraw();
+        });
+
+    private StackPanel List(ByAppData data, bool rise)
     {
         var listed = _showHidden ? data.Apps.ToList() : data.Apps.Where(a => !a.Hidden).ToList();
-        var visible = _expanded ? listed : listed.Where(a => a.Detailed).ToList();
+        // A search looks through EVERY app, the folded tail and the hidden ones
+        // included: the folding shortens a list read top to bottom, and someone
+        // typing a name already knows which app they want.
+        var words = AppSearch.Words(_query);
+        var searching = words.Length > 0;
+        var visible = searching
+            ? data.Apps.Where(a => AppSearch.Matches(AppSearch.Text(a.Name, a.BaseName, a.Key), words)).ToList()
+            : _expanded ? listed : listed.Where(a => a.Detailed).ToList();
         IEnumerable<AppRow> ordered = _sort switch
         {
             "name" => visible.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase),
@@ -103,7 +244,14 @@ public sealed class AppsPage(PageContext ctx) : IPage
         var candidates = data.Apps.Select(a => (a.Key, a.Name)).ToList();
 
         var body = new StackPanel();
-        body.Children.Add(ctx.State.AppsView == "grid" ? Grid(rows, candidates) : Table(rows, candidates));
+        if (searching && rows.Count == 0)
+        {
+            body.Children.Add(Ui.Text($"No app matches “{_query.Trim()}”", TextStyle.Small, 400, OnyxTheme.TextDimBrush));
+            return body;
+        }
+        body.Children.Add(ctx.State.AppsView == "grid" ? Grid(rows, candidates, rise: rise && !searching) : Table(rows, candidates));
+        // The Show all and Show hidden chips step aside while searching; they come back as they were.
+        if (searching) return body;
 
         var hidden = data.Apps.Count(a => a.Hidden);
         var small = listed.Count - listed.Count(a => a.Detailed);
@@ -115,7 +263,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
             toggle.Click += (_, _) =>
             {
                 _expanded = !_expanded;
-                ctx.Redraw();
+                _refreshList?.Invoke();
             };
             more.Children.Add(toggle);
             var note = Ui.Text(_expanded ? $"{small} of these have too little activity for a detail page." : $"{small} more moved too little to be worth a page.", TextStyle.Small, 400, OnyxTheme.TextDimBrush);
@@ -128,7 +276,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
             show.Click += (_, _) =>
             {
                 _showHidden = !_showHidden;
-                ctx.Redraw();
+                _refreshList?.Invoke();
             };
             more.Children.Add(show);
         }
@@ -147,7 +295,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
                     _sort = key;
                     _asc = key == "name";
                 }
-                ctx.Redraw();
+                _refreshList?.Invoke();
             }, SortMark: _sort == key ? (_asc ? "↑" : "↓") : null);
 
         var table = new DataTable([
@@ -177,7 +325,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
     /// Each app a card: its logo large, then the figures. The whole card opens
     /// the detail page when the app has one; its own buttons are left alone.
     /// </summary>
-    private FitGrid Grid(List<AppRow> rows, IReadOnlyList<(string Key, string Name)> candidates)
+    private FitGrid Grid(List<AppRow> rows, IReadOnlyList<(string Key, string Name)> candidates, bool rise = true)
     {
         var state = ctx.State;
         var cards = rows.Select((a, i) =>
@@ -247,7 +395,8 @@ public sealed class AppsPage(PageContext ctx) : IPage
                 };
             }
             AppActions.AcceptLogoDrop(ctx, card, a.Name);
-            Ui.Rise(card, Math.Min(i * 22, 360));
+            // Not per keystroke: cards rising again on every letter typed would flicker.
+            if (rise) Ui.Rise(card, Math.Min(i * 22, 360));
             return (UIElement)card;
         }).ToArray();
         return Parts.Grid(205, cards);

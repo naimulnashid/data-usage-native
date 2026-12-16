@@ -111,14 +111,14 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
         page.Children.Add(Ui.Panel("Daily usage",
             peak is null ? "Nothing moved in this range" : $"Heaviest day {Format.DayShort(peak.Date)} · {Format.Bytes(peak.Total!.Value)}",
             range, DownUpBarChart.Daily(shownDays)));
-        // After the daily chart, as on the web's app page. A collected day the
-        // app was idle is 0 in its series, a day never collected null.
+        // Hour of day straight after the daily chart, the "when" charts together.
+        page.Children.Add(OverviewPage.HourPanel(app.Hourly, phone ? "Local time on the phone, in Android's two-hour buckets" : "Local time, summed over all history"));
+        // A collected day the app was idle is 0 in its series, a day never collected null.
         page.Children.Add(Parts.Rhythm(app.Daily, _rhythmRange, d =>
         {
             _rhythmRange = d;
             ctx.Redraw();
         }));
-        page.Children.Add(OverviewPage.HourPanel(app.Hourly, phone ? "Local time on the phone, in Android's two-hour buckets" : "Local time, summed over all history"));
 
         if (app.Networks.Count > 0)
         {

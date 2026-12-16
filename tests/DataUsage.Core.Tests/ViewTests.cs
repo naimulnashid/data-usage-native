@@ -234,4 +234,20 @@ public class ViewTests
         Assert.Equal("#0078D7", q.ColorMap()["Edge"]);
         Assert.Empty(q.ColorOverrideMap());
     }
+
+    [Fact]
+    public void SearchFindsEveryNameAnAppAnswersTo()
+    {
+        // Shown name, the name before a rename, and the key.
+        var text = AppSearch.Text("Browser", "Microsoft Edge", "msedge.exe");
+        Assert.True(AppSearch.Matches(text, AppSearch.Words("brow")));
+        Assert.True(AppSearch.Matches(text, AppSearch.Words("EDGE")));
+        Assert.True(AppSearch.Matches(text, AppSearch.Words("msedge")));
+        // Every word, in any order; case and accents ignored.
+        Assert.True(AppSearch.Matches(AppSearch.Text("Visual Studio Code", null, "code.exe"), AppSearch.Words("  code   visual ")));
+        Assert.False(AppSearch.Matches(AppSearch.Text("Visual Studio Code", null, "code.exe"), AppSearch.Words("code notepad")));
+        Assert.True(AppSearch.Matches(AppSearch.Text("Café"), AppSearch.Words("cafe")));
+        Assert.Empty(AppSearch.Words("   "));
+        Assert.Empty(AppSearch.Words(null));
+    }
 }

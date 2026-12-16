@@ -48,4 +48,7 @@ public interface IPage
 
     /// <summary>Where the page's "←" link and the Backspace key go; null for a top-level page.</summary>
     Route? Back => null;
+
+    /// <summary>Puts the keyboard in the page's search box (`/` and Ctrl+F); false when the page has none.</summary>
+    bool FocusSearch() => false;
 }

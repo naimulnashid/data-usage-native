@@ -12,8 +12,8 @@ namespace DataUsage.App.Views;
 
 /// <summary>
 /// The device's overview, section for section the web dashboard's: the four
-/// score cards, Trend, Activity, Daily by app, Hour of day, the split app, and
-/// Where it went.
+/// score cards, Trend, Activity, Hour of day, By day of week and By month,
+/// Daily by app, the split app, and Where it went.
 /// </summary>
 public sealed class OverviewPage(PageContext ctx) : IPage
 {
@@ -92,7 +92,10 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         // ---- Activity ----
         page.Children.Add(Ui.Panel("Activity", ActivityNote(phone is not null), null, ActivityBody()));
 
-        // ---- By day of week, by month: after the heat map, as on the web ----
+        // ---- Hour of day: straight after the heat map, the "when" charts together ----
+        page.Children.Add(HourPanel(_timeline!.Hourly, phone is null ? "Local time, summed over all history" : "Local time on the phone, in Android's two-hour buckets"));
+
+        // ---- By day of week, by month ----
         page.Children.Add(Parts.Rhythm(data.Daily, _rhythmRange, d =>
         {
             _rhythmRange = d;
@@ -113,9 +116,6 @@ public sealed class OverviewPage(PageContext ctx) : IPage
             ctx.Redraw();
         }, "Daily by app range");
         page.Children.Add(Ui.Panel("Daily by app", $"Top {stack.Series.Count(s => s != "Other")} apps stacked; everything else grouped as Other", range, body));
-
-        // ---- Hour of day ----
-        page.Children.Add(HourPanel(timeline.Hourly, phone is null ? "Local time, summed over all history" : "Local time on the phone, in Android's two-hour buckets"));
 
         // ---- The split app ----
         var splitTotal = data.SplitFocus + data.SplitOther;

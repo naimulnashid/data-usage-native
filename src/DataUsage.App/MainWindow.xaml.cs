@@ -288,6 +288,22 @@ public sealed partial class MainWindow : Window
             Navigate(back);
         };
 
+        // "/" and Ctrl+F go to the page's search box, where it has one (By App).
+        // "/" by the character, not the key, so it works on any layout, and
+        // never while a field has focus; Ctrl+F carries a modifier, so it does.
+        Root.CharacterReceived += (_, e) =>
+        {
+            if (e.Character != '/' || _page is null) return;
+            if (FocusManager.GetFocusedElement(Root.XamlRoot) is TextBox or PasswordBox or RichEditBox or NumberBox or AutoSuggestBox) return;
+            if (_page.FocusSearch()) e.Handled = true;
+        };
+        var find = new KeyboardAccelerator { Key = Windows.System.VirtualKey.F, Modifiers = Windows.System.VirtualKeyModifiers.Control };
+        find.Invoked += (_, e) =>
+        {
+            if (_page?.FocusSearch() == true) e.Handled = true;
+        };
+        Root.KeyboardAccelerators.Add(find);
+
         // Page zoom, with a browser's keys: Ctrl with =/+ (and Shift, which "+"
         // needs on most layouts), the numpad's + and -, and 0 to reset.
         const Windows.System.VirtualKey Plus = (Windows.System.VirtualKey)0xBB, Minus = (Windows.System.VirtualKey)0xBD;
