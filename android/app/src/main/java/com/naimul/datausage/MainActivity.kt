@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
+import android.text.TextUtils
 import android.text.format.DateUtils
 import android.view.Gravity
 import android.view.View
@@ -15,6 +16,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -35,13 +37,15 @@ import java.util.Locale
  * Laid out in the order a person asks the questions: is it working (the
  * status card), is anything missing (permissions), where does it send
  * (connection, cloud inbox), how often (background sync), and the one rare
- * repair (full resync) last.
+ * repair (full resync) last. With the cloud inbox on, the PC's address is only
+ * for setting up again, so its card folds to one line below the inbox.
  */
 class MainActivity : Activity() {
 
     private lateinit var prefs: Prefs
     private lateinit var ui: Ui
 
+    private lateinit var scroll: ScrollView
     private lateinit var content: LinearLayout
     private lateinit var urlField: EditText
     private lateinit var tokenField: EditText
@@ -54,14 +58,19 @@ class MainActivity : Activity() {
     private lateinit var statSendsTo: TextView
     private lateinit var statSchedule: TextView
     private lateinit var statLastRun: TextView
-    private lateinit var syncButton: TextView
+    private lateinit var primaryButton: TextView
 
     // Cards whose contents change with state
     private lateinit var permissions: Ui.Card
     private lateinit var inboxBadge: TextView
     private lateinit var inboxText: TextView
     private lateinit var inboxActions: LinearLayout
+    private lateinit var inboxNote: Ui.Note
+    private lateinit var inboxView: View
     private lateinit var connection: Ui.Card
+    private lateinit var connectionNote: Ui.Note
+    private lateinit var connectionAddress: TextView
+    private lateinit var connectionToggle: TextView
 
     private val chips = mutableMapOf<Int, TextView>()
     private lateinit var meteredSwitch: Switch
@@ -69,6 +78,23 @@ class MainActivity : Activity() {
     private lateinit var statusScrim: View
 
     private var syncing = false
+    /** Whether the folded "Your PC" card has been opened; only the inbox folds it. */
+    private var editingPc = false
+
+    /** What the big button does: the next thing setup needs, and a sync once nothing is missing. */
+    private enum class Step(val label: String) {
+        USAGE_ACCESS("Grant usage access"),
+        PHONE_STATE("Grant phone permission"),
+        CONNECT("Connect your PC"),
+        SYNC("Sync now"),
+    }
+
+    private fun step(): Step = when {
+        !SyncRunner.hasUsageAccess(this) -> Step.USAGE_ACCESS
+        !SyncRunner.hasPhoneState(this) -> Step.PHONE_STATE
+        !prefs.isConfigured -> Step.CONNECT
+        else -> Step.SYNC
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -82,11 +108,12 @@ class MainActivity : Activity() {
         permissions = ui.card("Permissions")
         content.addView(permissions.view)
         content.addView(connectionCard())
-        content.addView(inboxCard())
+        inboxView = inboxCard()
+        content.addView(inboxView)
         content.addView(scheduleCard())
         content.addView(repairCard())
 
-        val scroll = ScrollView(this).apply {
+        scroll = ScrollView(this).apply {
             setBackgroundColor(Palette.BG)
             isFillViewport = true
             addView(content)
@@ -203,10 +230,10 @@ class MainActivity : Activity() {
         card.addView(ui.gap(14))
         card.addView(pair(schedule, lastRun))
 
-        syncButton = ui.button("Sync now", Ui.Kind.PRIMARY) { syncNow() }.apply {
+        primaryButton = ui.button("", Ui.Kind.PRIMARY) { takeStep() }.apply {
             (layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(20)
         }
-        card.addView(syncButton)
+        card.addView(primaryButton)
         return card
     }
 
@@ -219,6 +246,32 @@ class MainActivity : Activity() {
     private fun connectionCard(): View {
         connection = ui.card("Your PC")
         val body = connection.body
+
+        val title = connection.view.getChildAt(0)
+        connection.view.removeViewAt(0)
+        val top = ui.row()
+        // Sized to its text: the card gave it the full width.
+        top.addView(title, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        connectionAddress = ui.text("", 13.5f, Palette.TEXT_DIM).apply {
+            isSingleLine = true
+            ellipsize = TextUtils.TruncateAt.END
+            gravity = Gravity.END
+        }
+        top.addView(
+            connectionAddress,
+            LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { leftMargin = ui.dp(12) },
+        )
+        connectionToggle = ui.text("", 13.5f, Palette.ACCENT, bold = true).apply {
+            setPadding(ui.dp(14), ui.dp(8), 0, ui.dp(8))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                editingPc = !editingPc
+                refreshConnection()
+            }
+        }
+        top.addView(connectionToggle)
+        connection.view.addView(top, 0)
 
         body.addView(ui.fieldLabel("Address").apply { setPadding(0, 0, 0, ui.dp(6)) })
         urlField = ui.field(ServerAddress.EXAMPLE, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
@@ -235,6 +288,8 @@ class MainActivity : Activity() {
                 (layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(16)
             },
         )
+        connectionNote = ui.note()
+        body.addView(connectionNote.view)
         return connection.view
     }
 
@@ -258,6 +313,8 @@ class MainActivity : Activity() {
         card.body.addView(inboxText)
         inboxActions = ui.column()
         card.body.addView(inboxActions)
+        inboxNote = ui.note()
+        card.body.addView(inboxNote.view)
         return card.view
     }
 
@@ -326,21 +383,55 @@ class MainActivity : Activity() {
 
     /* ------------------------------------------------------------ actions */
 
+    private fun takeStep() {
+        when (step()) {
+            Step.USAGE_ACCESS -> openUsageAccess()
+            Step.PHONE_STATE -> askPhoneState()
+            Step.CONNECT -> connect()
+            Step.SYNC -> syncNow()
+        }
+    }
+
+    private fun openUsageAccess() = startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+
+    private fun askPhoneState() =
+        requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), REQ_PHONE_STATE)
+
+    /** Tries what is typed; with something still empty, goes to that field and opens the keyboard. */
+    private fun connect() {
+        val empty = listOf(urlField, tokenField).firstOrNull { it.text.isBlank() }
+        if (empty == null) saveAndTest() else goTo(empty)
+    }
+
+    private fun goTo(field: EditText) {
+        editingPc = true
+        refreshConnection()
+        field.requestFocus()
+        // Both wait for the focus to land: asked for in the same breath, the
+        // keyboard does not open. The whole card is shown, not only the field,
+        // since its title and button say what this is.
+        field.postDelayed({
+            getSystemService(InputMethodManager::class.java).showSoftInput(field, 0)
+        }, 100)
+        scroll.postDelayed({
+            scroll.smoothScrollTo(0, connection.view.top - statusScrim.height - ui.dp(12))
+        }, 350)
+    }
+
     /**
      * Saves the fields, unless the address is malformed: then it is NOT saved,
-     * and the problem is shown on the field itself. Keeping the last good
+     * and the problem is shown under it. Keeping the last good
      * address means a typo cannot take a working phone offline.
      */
     private fun save(): Boolean {
         prefs.token = tokenField.text.toString()
         val problem = addressProblem()
         if (problem != null) {
-            urlField.error = problem
-            urlField.requestFocus()
-            toast(problem)
+            connectionNote.say(Ui.Tone.BAD, problem)
+            goTo(urlField)
             return false
         }
-        urlField.error = null
+        connectionNote.clear()
         prefs.serverUrl = urlField.text.toString()
         if (prefs.isConfigured) SyncJobService.schedule(this)
         return true
@@ -358,12 +449,15 @@ class MainActivity : Activity() {
     private fun setUpInbox() {
         if (!save()) return
         if (prefs.serverUrl.isEmpty() || prefs.token.isEmpty()) {
-            toast("Enter the PC's address and token first. The phone must be on the same network as the PC.")
+            inboxNote.say(Ui.Tone.BAD, "Enter the PC's address and token first. The phone must be on the same network as the PC.")
+            editingPc = true
+            refreshConnection()
             return
         }
-        toast("Asking the PC...")
+        inboxNote.say(Ui.Tone.BUSY, "Asking the PC…")
         Thread {
-            val message = try {
+            // Null when it worked: the card's own badge and key then say so.
+            val problem = try {
                 val setup = Uploader(prefs).fetchInboxSetup()
                 // Computed here from the key itself and compared with the
                 // dashboard's, so a key garbled in transit is never saved.
@@ -372,14 +466,24 @@ class MainActivity : Activity() {
                 prefs.inboxUrl = setup.url
                 prefs.inboxKey = setup.publicKey
                 SyncJobService.schedule(this)
-                val test = Uploader(prefs).test()
-                if (test.ok) "Cloud inbox on. PC key $fp"
-                else "Cloud inbox saved, but the test failed: ${test.message}"
+                val test = try {
+                    Uploader(prefs).test()
+                } catch (e: Exception) {
+                    Uploader.Result(false, e.message ?: "no answer", null)
+                }
+                if (test.ok) null else "Cloud inbox saved, but the test failed: ${test.message}"
             } catch (e: Exception) {
-                e.message ?: e.javaClass.simpleName
+                listOfNotNull(e.message ?: e.javaClass.simpleName, ServerAddress.failureHint(prefs.serverUrl)).joinToString("\n")
             }
             runOnUiThread {
-                toast(message)
+                if (problem == null) {
+                    inboxNote.clear()
+                    toast("Cloud inbox on")
+                } else {
+                    inboxNote.say(Ui.Tone.BAD, problem)
+                }
+                // Folded away once it has done its job, open when it may need correcting.
+                editingPc = problem != null
                 refreshStatus()
             }
         }.start()
@@ -392,6 +496,7 @@ class MainActivity : Activity() {
             .setPositiveButton("Turn off") { _, _ ->
                 prefs.inboxUrl = ""
                 prefs.inboxKey = ""
+                inboxNote.clear()
                 toast("Cloud inbox off")
                 refreshStatus()
             }
@@ -402,18 +507,23 @@ class MainActivity : Activity() {
     private fun saveAndTest() {
         if (!save()) return
         if (!prefs.isConfigured) {
-            toast("Enter the token first")
+            connectionNote.say(Ui.Tone.BAD, "Enter the token from your PC too.")
+            goTo(tokenField)
             return
         }
+        connectionNote.say(Ui.Tone.BUSY, "Connecting…")
+        // With the inbox on, it is the inbox that is tried, not the address.
+        val inbox = prefs.usesInbox
         Thread {
             val result = try {
                 Uploader(prefs).test()
             } catch (e: Exception) {
                 Uploader.Result(false, e.message ?: "failed", null)
             }
-            val hint = if (result.ok) null else ServerAddress.failureHint(prefs.serverUrl)
+            val hint = if (result.ok || inbox) null else ServerAddress.failureHint(prefs.serverUrl)
             runOnUiThread {
-                toast(if (result.ok) "Connected" else listOfNotNull(result.message, hint).joinToString("\n"))
+                if (result.ok) connectionNote.say(Ui.Tone.GOOD, if (inbox) "Saved. Cloud inbox reachable." else "Connected to your PC.")
+                else connectionNote.say(Ui.Tone.BAD, listOfNotNull(result.message, hint).joinToString("\n"))
                 refreshStatus()
             }
         }.start()
@@ -427,7 +537,8 @@ class MainActivity : Activity() {
             val outcome = SyncRunner(applicationContext).runOnce()
             runOnUiThread {
                 syncing = false
-                toast(outcome.message)
+                // A failure stays on the status card.
+                if (outcome.ok) toast(outcome.message)
                 refreshStatus()
             }
         }.start()
@@ -453,6 +564,8 @@ class MainActivity : Activity() {
             .setMessage("About 90 days of history, possibly tens of MB.")
             .setPositiveButton("Re-send") { _, _ ->
                 prefs.syncedThrough = 0
+                // How it goes is on the status card, at the top.
+                scroll.smoothScrollTo(0, 0)
                 syncNow()
             }
             .setNegativeButton("Cancel", null)
@@ -496,10 +609,12 @@ class MainActivity : Activity() {
         }
         statSchedule.text = scheduleText()
         statLastRun.text = if (prefs.lastResultAt > 0) relative(prefs.lastResultAt) else "Never"
-        syncButton.text = if (syncing) "Syncing…" else "Sync now"
-        syncButton.alpha = if (syncing) 0.6f else 1f
+        val step = step()
+        primaryButton.text = if (syncing) "Syncing…" else step.label
+        primaryButton.alpha = if (syncing) 0.6f else 1f
 
-        /* Permissions: shown only while something is missing, with the fix. */
+        /* Permissions: shown only while something is missing, with the fix,
+           unless the big button above is already that fix. */
         permissions.body.removeAllViews()
         permissions.view.visibility =
             if (usageAccess && phoneState && (alerts || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU)) View.GONE
@@ -509,9 +624,7 @@ class MainActivity : Activity() {
                 if (usageAccess) Palette.ACCENT else Palette.BAD,
                 "Usage access",
                 if (usageAccess) "" else "Required",
-                if (usageAccess) null else ui.smallButton("Grant") {
-                    startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                },
+                if (usageAccess || step == Step.USAGE_ACCESS) null else ui.smallButton("Grant") { openUsageAccess() },
             ),
         )
         if (SyncRunner.needsPhoneState) {
@@ -522,9 +635,7 @@ class MainActivity : Activity() {
                     if (phoneState) Palette.ACCENT else Palette.BAD,
                     "Phone permission",
                     if (phoneState) "" else "Needed for mobile data",
-                    if (phoneState) null else ui.smallButton("Grant") {
-                        requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), REQ_PHONE_STATE)
-                    },
+                    if (phoneState || step == Step.PHONE_STATE) null else ui.smallButton("Grant") { askPhoneState() },
                 ),
             )
         }
@@ -544,6 +655,7 @@ class MainActivity : Activity() {
 
         /* Connection and inbox */
         refreshInbox()
+        refreshConnection()
 
         /* Schedule */
         for ((h, chip) in chips) {
@@ -553,6 +665,23 @@ class MainActivity : Activity() {
             else ui.rounded(Palette.INPUT, 12, 1, Palette.INPUT_BORDER)
         }
         if (meteredSwitch.isChecked != prefs.allowMetered) meteredSwitch.isChecked = prefs.allowMetered
+    }
+
+    /** Folds "Your PC" to its address under the inbox while the inbox is on; whole and above it otherwise. */
+    private fun refreshConnection() {
+        val folds = prefs.usesInbox
+        val open = !folds || editingPc
+        val from = content.indexOfChild(connection.view)
+        val inboxAt = content.indexOfChild(inboxView)
+        if (folds != (from > inboxAt)) {
+            content.removeView(connection.view)
+            content.addView(connection.view, content.indexOfChild(inboxView) + if (folds) 1 else 0)
+        }
+        connection.body.visibility = if (open) View.VISIBLE else View.GONE
+        connectionToggle.visibility = if (folds) View.VISIBLE else View.GONE
+        connectionToggle.text = if (open) "Close" else "Edit"
+        connectionToggle.contentDescription = if (open) "Close your PC's settings" else "Edit your PC's address and token"
+        connectionAddress.text = if (open) "" else prefs.serverUrl.substringAfter("://").ifEmpty { "No address" }
     }
 
     private fun refreshInbox() {

@@ -86,9 +86,9 @@ follows your GitHub theme.
 settings. It has one theme, dark; everything shown is invented too.
 
 <p>
-  <img src="docs/screenshots/android-reporter-setup.webp" width="32%" alt="Data Usage Reporter on first launch: not set up yet, usage access required with a Grant button, and the fields for the PC's address and token">
+  <img src="docs/screenshots/android-reporter-setup.webp" width="32%" alt="Data Usage Reporter on first launch: not set up yet, a Grant usage access button, and the fields for the PC's address and token">
   <img src="docs/screenshots/android-reporter-status.webp" width="32%" alt="Data Usage Reporter working: synced 12 minutes ago, every 6 hours on Wi-Fi only, with a Sync now button">
-  <img src="docs/screenshots/android-reporter-inbox.webp" width="32%" alt="Data Usage Reporter's lower half: the cloud inbox on with the PC's key, the background sync interval, the mobile data switch, and Full resync">
+  <img src="docs/screenshots/android-reporter-inbox.webp" width="32%" alt="Data Usage Reporter's lower half: the cloud inbox on with the PC's key, the PC's address folded to one line, the background sync interval, the mobile data switch, and Full resync">
 </p>
 
 </details>
@@ -195,8 +195,9 @@ the key, anything still in the inbox cannot be opened.
 
 **3. Set up each phone.** Install the `data-usage-reporter-<version>.apk`
 attached to the newest [release](https://github.com/naimulnashid/data-usage-native/releases)
-that carries one. In it, press **Grant** for usage access (Android never prompts
-for it, and without it the app sees only its own traffic). With the phone on the
+that carries one. Its big button walks through what is missing: press **Grant
+usage access** first (Android never prompts for it, and without it the app sees
+only its own traffic). With the phone on the
 same network as the PC and **Add a phone…** open, enter the address and token it
 shows, then press **Set up from the PC** under Cloud inbox. Both screens show the
 same key fingerprint. Press **Sync now** once, and leave it: it syncs every 6

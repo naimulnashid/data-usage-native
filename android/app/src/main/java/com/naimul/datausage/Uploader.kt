@@ -78,7 +78,7 @@ class Uploader(private val prefs: Prefs, private val cancel: Cancel = Cancel()) 
         return try {
             val code = conn.responseCode
             val body = readBody(conn)
-            Result(code == 200, if (code == 200) "Reachable" else "HTTP $code: $body", null)
+            Result(code == 200, if (code == 200) "Reachable" else refusal("The PC", code, body), null)
         } finally {
             conn.disconnect()
         }
@@ -94,7 +94,7 @@ class Uploader(private val prefs: Prefs, private val cancel: Cancel = Cancel()) 
             } catch (e: Exception) {
                 false
             }
-            Result(isInbox, if (isInbox) "Cloud inbox reachable" else "Cloud inbox: HTTP $code: $body", null)
+            Result(isInbox, if (isInbox) "Cloud inbox reachable" else refusal("The cloud inbox", code, body), null)
         } finally {
             conn.disconnect()
         }
@@ -113,7 +113,7 @@ class Uploader(private val prefs: Prefs, private val cancel: Cancel = Cancel()) 
         try {
             val code = conn.responseCode
             val body = readBody(conn)
-            if (code != 200) throw IllegalStateException("PC: HTTP $code: $body")
+            if (code != 200) throw IllegalStateException(refusal("The PC", code, body))
             val inbox = JSONObject(body).optJSONObject("inbox")
                 ?: throw IllegalStateException(
                     "The PC has no cloud inbox set up yet",
@@ -215,6 +215,17 @@ class Uploader(private val prefs: Prefs, private val cancel: Cancel = Cancel()) 
         } finally {
             conn.disconnect()
         }
+    }
+
+    /** A refused test in words: these stay on screen, and the usual one is a mistyped token. */
+    private fun refusal(who: String, code: Int, body: String): String {
+        if (code == 401) return "$who refused the token. Enter it again, exactly as the PC shows it."
+        val said = try {
+            JSONObject(body).optString("error")
+        } catch (e: Exception) {
+            ""
+        }
+        return "$who answered HTTP $code: ${said.ifEmpty { body }}"
     }
 
     private fun open(url: URL, method: String, bearer: String = prefs.token): HttpURLConnection {

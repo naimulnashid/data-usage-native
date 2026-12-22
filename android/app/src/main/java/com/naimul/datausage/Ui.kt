@@ -192,6 +192,52 @@ class Ui(private val context: Context) {
         setPadding(dp(10), dp(3), dp(10), dp(3))
     }
 
+    /* ----------------------------------------------------------- notes */
+
+    enum class Tone { GOOD, BAD, BUSY }
+
+    /**
+     * What the last action in a card came to, said in the card and left there
+     * until the next one. A toast is gone in seconds and Android 12 and later
+     * cut it at two lines, which lost most of a connection error.
+     */
+    class Note(val view: TextView, private val ui: Ui) {
+        fun say(tone: Tone, message: String) {
+            view.text = message
+            view.setTextColor(
+                when (tone) {
+                    Tone.GOOD -> Palette.ACCENT_BRIGHT
+                    Tone.BAD -> Palette.BAD
+                    Tone.BUSY -> Palette.TEXT_DIM
+                },
+            )
+            view.background = ui.rounded(
+                when (tone) {
+                    Tone.GOOD -> Palette.ACCENT_DIM
+                    Tone.BAD -> Palette.BAD_DIM
+                    Tone.BUSY -> Palette.INPUT
+                },
+                12,
+            )
+            view.visibility = View.VISIBLE
+        }
+
+        fun clear() {
+            view.visibility = View.GONE
+        }
+    }
+
+    fun note(): Note = Note(
+        text("", 13.5f).apply {
+            setPadding(dp(14), dp(11), dp(14), dp(11))
+            setTextIsSelectable(true)
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) }
+        },
+        this,
+    )
+
     /* ---------------------------------------------------------- inputs */
 
     fun field(hintText: String, inputKind: Int) = EditText(context).apply {
