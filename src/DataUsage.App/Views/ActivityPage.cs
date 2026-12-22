@@ -1,5 +1,6 @@
 using DataUsage.App.Charting;
 using DataUsage.App.Theme;
+using DataUsage.Core.Query;
 using DataUsage.Core.View;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -10,22 +11,39 @@ namespace DataUsage.App.Views;
 /// The full history as 26-week blocks stacked oldest first, from the first
 /// day with data. Growing downward keeps the cells the
 /// overview's size however many years accumulate; one colour scale across
-/// every block, so a colour means the same bytes in every row.
+/// every block, so a colour means the same bytes in every row. With
+/// <paramref name="appKey"/>, that app's traffic alone.
 /// </summary>
-public sealed class ActivityPage(PageContext ctx) : IPage
+public sealed class ActivityPage(PageContext ctx, string? appKey = null) : IPage
 {
     private List<(string Date, long Total)> _days = [];
+    private string? _app;
 
-    public Route Back { get; } = new(PageKind.Overview);
+    public Route Back { get; } = appKey is null ? new(PageKind.Overview) : new(PageKind.App, appKey);
 
-    public void Load() => _days = ctx.State.Current!.HeatmapDays(weeks: null);
+    public void Load()
+    {
+        var q = ctx.State.Current!;
+        if (appKey is null)
+        {
+            _days = q.HeatmapDays(weeks: null);
+            return;
+        }
+        var app = q.AppDetailFor(q.MergedInto(appKey) ?? appKey, Scope.All);
+        _app = app?.Name ?? appKey;
+        _days = app is null ? [] : AppDetailPage.HeatDays(app);
+    }
 
-    public void Placeholder() => _days = Views.Placeholder.Heat();
+    public void Placeholder()
+    {
+        _days = Views.Placeholder.Heat();
+        _app = appKey is null ? null : "Microsoft Edge";
+    }
 
     public UIElement Build()
     {
         var page = new StackPanel();
-        var back = Ui.Link("← Overview", () => ctx.Navigate(Back));
+        var back = Ui.Link(_app is null ? "← Overview" : $"← {_app}", () => ctx.Navigate(Back));
         back.Margin = new Thickness(0, 0, 0, 10);
         page.Children.Add(Parts.PageHead("Activity", null, before: back));
 
@@ -48,7 +66,7 @@ public sealed class ActivityPage(PageContext ctx) : IPage
         }
         var span = blocks.Count > 0 ? $" since {Format.DayShort(blocks[0].First)} {blocks[0].First[..4]}" : "";
         body.Children.Add(HeatmapView.Legend(OverviewPage.HeatSummary(blocks.Sum(b => b.Total), blocks.Sum(b => b.ActiveDays), span)));
-        page.Children.Add(Ui.Panel(ctx.State.DeviceLabel, OverviewPage.ActivityNote(ctx.State.Phone is not null), null, body));
+        page.Children.Add(Ui.Panel(_app ?? ctx.State.DeviceLabel, _app is null ? OverviewPage.ActivityNote(ctx.State.Phone is not null) : AppDetailPage.HeatNote(_app), null, body));
         return page;
     }
 }

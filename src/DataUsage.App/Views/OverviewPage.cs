@@ -197,15 +197,18 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     public static string HeatSummary(long total, int activeDays, string span) =>
         $"{Format.Bytes(total)} across {Format.Count(activeDays)} active {(activeDays == 1 ? "day" : "days")}{span}";
 
-    private StackPanel ActivityBody()
+    private StackPanel ActivityBody() => HeatBody(ctx, _heat, new Route(PageKind.Activity));
+
+    /// <summary>The last six months, with Expand to <paramref name="all"/>. Shared with the app page.</summary>
+    public static StackPanel HeatBody(PageContext ctx, IReadOnlyList<(string Date, long Total)> days, Route all)
     {
-        var block = Heatmap.Recent(_heat);
+        var block = Heatmap.Recent(days);
         var body = new StackPanel();
         body.Children.Add(new HeatmapView(block, block.Peak, b => Format.Bytes(b), Format.DayLong));
         // Always offered (the user's choice, 2026-09-30): a control that
         // appears only once the history is long enough is one nobody finds.
         var expand = Ui.Chip("Expand", false, small: true);
-        expand.Click += (_, _) => ctx.Navigate(new Route(PageKind.Activity));
+        expand.Click += (_, _) => ctx.Navigate(all);
         body.Children.Add(HeatmapView.Legend(HeatSummary(block.Total, block.ActiveDays, " in the last 6 months"), expand));
         return body;
     }

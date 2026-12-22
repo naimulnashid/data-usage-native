@@ -3,6 +3,7 @@ using DataUsage.App.Theme;
 using DataUsage.Core;
 using DataUsage.Core.Data;
 using DataUsage.Core.Naming;
+using DataUsage.Core.View;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -197,7 +198,7 @@ public static class AppActions
     /// is read everywhere.
     /// </summary>
     public static Button Menu(PageContext ctx, string key, string name, string baseName, bool hidden = false,
-        IReadOnlyList<(string Key, string Name)>? candidates = null, bool alwaysVisible = false, double size = 14)
+        IReadOnlyList<(string Key, string Name, string Base)>? candidates = null, bool alwaysVisible = false, double size = 14)
     {
         var button = new Button
         {
@@ -266,14 +267,58 @@ public static class AppActions
         return button;
     }
 
-    private static Flyout MergeFlyout(PageContext ctx, string key, string name, IReadOnlyList<(string Key, string Name)> others)
+    private static Flyout MergeFlyout(PageContext ctx, string key, string name, IReadOnlyList<(string Key, string Name, string Base)> others)
     {
         var stack = new StackPanel { Width = 300, Spacing = 10 };
         stack.Children.Add(Ui.Text($"Count {name} as part of", TextStyle.Small, 600, wrap: true));
-        var box = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, PlaceholderText = "Choose an app", FontFamily = OnyxFonts.Sans };
-        foreach (var o in others) box.Items.Add(o.Name);
+        var search = new TextBox { PlaceholderText = "Search apps", FontFamily = OnyxFonts.Sans, FontSize = OnyxText.Size(TextStyle.Small), SelectionHighlightColor = OnyxTheme.AccentBrush, IsSpellCheckEnabled = false };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(search, "Search apps");
+        // A flyout is not a dialog, so Ui.Accented does not reach it: the focused edge would wear Windows' accent.
+        search.Resources["TextControlBorderBrushFocused"] = OnyxTheme.AccentBrush;
+        stack.Children.Add(search);
+        // A list in the flyout, not a ComboBox: a ComboBox's drop-down is a
+        // popup opened from this flyout's popup, and scrolling it with a long
+        // list hung the UI thread at full CPU (measured on 162 apps, 0.2.1).
+        var box = new ListView
+        {
+            SelectionMode = ListViewSelectionMode.Single,
+            // Fixed, so the flyout keeps its shape while the search narrows the list.
+            Height = 280,
+            FontFamily = OnyxFonts.Sans,
+            BorderBrush = OnyxTheme.BorderBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(0, 4, 0, 4),
+        };
+        box.Resources["ListViewItemBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
+        box.Resources["ListViewItemBackgroundPressed"] = OnyxTheme.SurfaceHoverBrush;
+        box.Resources["ListViewItemBackgroundSelected"] = OnyxTheme.AccentDimBrush;
+        box.Resources["ListViewItemBackgroundSelectedPointerOver"] = OnyxTheme.AccentDimBrush;
+        box.Resources["ListViewItemBackgroundSelectedPressed"] = OnyxTheme.AccentDimBrush;
+        foreach (var state in new[] { "", "PointerOver", "Pressed" })
+            box.Resources[$"ListViewItemSelectionIndicator{state}Brush"] = OnyxTheme.AccentBrush;
+        // By App's own search, so both boxes find the same apps.
+        void Fill()
+        {
+            var chosen = (box.SelectedItem as ListViewItem)?.Tag as string;
+            var words = AppSearch.Words(search.Text);
+            box.Items.Clear();
+            foreach (var o in others.Where(o => AppSearch.Matches(AppSearch.Text(o.Name, o.Base, o.Key), words)))
+            {
+                var label = Ui.Text(o.Name, TextStyle.Small, selectable: false);
+                label.VerticalAlignment = VerticalAlignment.Center;
+                label.TextTrimming = TextTrimming.CharacterEllipsis;
+                var item = new ListViewItem { Content = Ui.NameRow(AppIconView.Create(o.Name, ctx.State.Colors, ctx.State.Icons, 18), label, 9.6), Tag = o.Key };
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, o.Name);
+                box.Items.Add(item);
+                if (o.Key == chosen) box.SelectedItem = item;
+            }
+            if (box.Items.Count == 0)
+                box.Items.Add(new ListViewItem { Content = Ui.Text($"No app matches “{search.Text.Trim()}”", TextStyle.Small, 400, OnyxTheme.TextFaintBrush, selectable: false), IsEnabled = false });
+        }
+        Fill();
+        search.TextChanged += (_, _) => Fill();
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, $"App to merge {name} into");
-        OnyxCursor.Hand(box);
         stack.Children.Add(box);
         stack.Children.Add(Ui.Text("Its traffic is then shown as that app's on every page. Separate it again from that app's Merged apps.", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush, wrap: true));
         var error = Ui.Text("", TextStyle.Caption, 500, OnyxTheme.DangerBrush, wrap: true);
@@ -282,13 +327,13 @@ public static class AppActions
         var go = Ui.Button("Merge", primary: true, padding: new Thickness(16, 7, 16, 7));
         go.HorizontalAlignment = HorizontalAlignment.Right;
         go.IsEnabled = false;
-        box.SelectionChanged += (_, _) => go.IsEnabled = box.SelectedIndex >= 0;
+        box.SelectionChanged += (_, _) => go.IsEnabled = box.SelectedItem is ListViewItem { Tag: string };
         stack.Children.Add(go);
         var flyout = new Flyout { Content = stack, Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
+        flyout.Opened += (_, _) => search.Focus(FocusState.Programmatic);
         go.Click += async (_, _) =>
         {
-            if (box.SelectedIndex < 0) return;
-            var into = others[box.SelectedIndex].Key;
+            if (box.SelectedItem is not ListViewItem { Tag: string into }) return;
             var err = await Task.Run(() => Merge(ctx, key, into));
             if (err != MergeError.None)
             {
@@ -348,7 +393,7 @@ public static class AppActions
     /// about its use.
     /// </summary>
     public static (Grid Cell, Action<bool> Hover) NameCell(PageContext ctx, string key, string name, string baseName, bool detailed,
-        bool hidden = false, IReadOnlyList<(string Key, string Name)>? candidates = null)
+        bool hidden = false, IReadOnlyList<(string Key, string Name, string Base)>? candidates = null)
     {
         var state = ctx.State;
         FrameworkElement label;

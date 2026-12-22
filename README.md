@@ -59,7 +59,7 @@ follows your GitHub theme.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/app-detail-light.webp">
-  <img src="docs/screenshots/app-detail.webp" alt="Microsoft Edge's page: its totals, daily usage with the heaviest day in its subtitle and a range menu, hour of day, its average day by day of week and by month, traffic by network, the three programs merged into it, and the raw identities behind it">
+  <img src="docs/screenshots/app-detail.webp" alt="Microsoft Edge's page: its totals, daily usage with the heaviest day in its subtitle and a range menu, its activity heat map, hour of day, its average day by day of week and by month, traffic by network, the three programs merged into it, and the raw identities behind it">
 </picture>
 
 </details>
@@ -69,7 +69,7 @@ follows your GitHub theme.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/sync-status-light.webp">
-  <img src="docs/screenshots/sync-status.webp" alt="The Sync Status page: the last successful run, rows stored and the last backup; the run history with one failed run and its error; and the two scheduled tasks with their last and next runs">
+  <img src="docs/screenshots/sync-status.webp" alt="The Sync Status page: the last successful run, rows stored and the last backup; the run history with one failed run; and the two scheduled tasks with their last and next runs">
 </picture>
 
 </details>
@@ -105,10 +105,11 @@ settings. It has one theme, dark; everything shown is invented too.
   grid of cards, sortable either way, with a search that also finds the apps folded away or hidden
   (`/` or Ctrl+F). Hide an app you do not want listed, or merge one app into
   another (and separate it again). Apps with enough history open a detail
-  page: daily usage, hour of day, by day of week and by month, by network, the
+  page: daily usage, an activity heat map, hour of day, by day of week and by month, by network, the
   programs merged into it, and the raw identities behind it.
-- **Sync Status**: whether collection is actually running, the run history, and
-  the two scheduled tasks as Windows reports them.
+- **Sync Status**: whether collection is actually running, what failed in the
+  last week, the run history, and the two scheduled tasks as Windows reports
+  them. The sidebar marks a device that needs attention.
 - **Every page covers all history**; Daily by app, an app's Daily usage and By
   day of week each have a 7d / 30d / 90d / All menu, opening on 30d.
 - **Names Windows would show**: versioned install folders, store package

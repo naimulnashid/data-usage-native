@@ -475,8 +475,12 @@ public sealed partial class UsageQueries(string databasePath, string? splitApp =
         var cov = Rows(db, "SELECT MIN(local_date), MAX(local_date), COUNT(DISTINCT local_date) FROM usage_records", r => (S(r, 0), S(r, 1), (int)L(r, 2))).First();
 
         double? hours = lastSuccess is not null && Format.TryInstant(lastSuccess.StartedAt, out var ls) ? (DateTime.UtcNow - ls).TotalHours : null;
+        var since = RecentErrors.Since(DateTime.UtcNow);
+        var errors = new RecentErrors(
+            Rows(db, "SELECT started_at, error FROM sync_log WHERE error IS NOT NULL AND started_at >= $p0 ORDER BY id DESC LIMIT $p1", r => (r.GetString(0), r.GetString(1)), since, RecentErrors.Max),
+            (long)(Scalar(db, "SELECT COUNT(*) FROM sync_log WHERE error IS NOT NULL AND started_at >= $p0", since) ?? 0L));
         return new SyncData(runs, totalRuns, lastSuccess, hours, totalRows,
-            cov.Item1 is not null && cov.Item2 is not null ? new Coverage(cov.Item1, cov.Item2, cov.Item3) : null, failures);
+            cov.Item1 is not null && cov.Item2 is not null ? new Coverage(cov.Item1, cov.Item2, cov.Item3) : null, failures) { Errors = errors };
     });
 
     // ---- Colours and names -------------------------------------------------------------------

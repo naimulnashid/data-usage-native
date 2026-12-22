@@ -1,3 +1,4 @@
+using DataUsage.Core.Srum;
 using DataUsage.Core.View;
 
 namespace DataUsage.Core.Query;
@@ -147,7 +148,42 @@ public sealed record SyncData(
     double? HoursSinceSuccess,
     long TotalRows,
     Coverage? Coverage,
-    long ConsecutiveFailures);
+    long ConsecutiveFailures)
+{
+    /// <summary>The run is hourly and catches up after sleep, so two days without one means the task itself has stopped.</summary>
+    public const double StaleHours = 48;
+
+    /// <summary>One failed run is noise; two in a row is not.</summary>
+    public const int BrokenRuns = 2;
+
+    public RecentErrors Errors { get; init; } = RecentErrors.None;
+
+    /// <summary>What the sidebar marks on this PC: Sync Status' own two alarms. Null when neither is up.</summary>
+    public DeviceProblem? Problem(DateTime nowUtc) =>
+        ConsecutiveFailures >= BrokenRuns ? new("collector is failing", true)
+        : LastSuccess is { } ok && Format.TryInstant(ok.StartedAt, out var at) && (nowUtc - at).TotalHours is var h and > StaleHours ? new($"last collected {Format.Relative(h)}", true)
+        : null;
+}
+
+/// <param name="Failing">Something is broken, rather than only late.</param>
+public sealed record DeviceProblem(string Text, bool Failing);
+
+/// <summary>
+/// Runs or uploads that failed in the last <see cref="Days"/> days, newest
+/// first, whichever page of the history is open. Bounded, because they sit
+/// above that history: one from last spring would never leave.
+/// </summary>
+/// <param name="Shown">The newest few.</param>
+/// <param name="Total">How many there were.</param>
+public sealed record RecentErrors(IReadOnlyList<(string At, string Error)> Shown, long Total)
+{
+    public const int Days = 7;
+    public const int Max = 5;
+    public static readonly RecentErrors None = new([], 0);
+
+    /// <summary>The oldest instant that counts, as the logs store one.</summary>
+    public static string Since(DateTime nowUtc) => SrumFields.IsoUtc(nowUtc.AddDays(-Days));
+}
 
 public enum LinkKind
 {

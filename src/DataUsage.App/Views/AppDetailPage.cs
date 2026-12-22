@@ -10,7 +10,7 @@ using Microsoft.UI.Xaml.Media;
 namespace DataUsage.App.Views;
 
 /// <summary>
-/// One app over time: the four figures, Daily usage, Hour of day, By network,
+/// One app over time: the four figures, Daily usage, Activity, Hour of day, By network,
 /// Merged apps (members, so a merge is never silent) and Grouped from (the raw
 /// SRUM identities).
 /// </summary>
@@ -48,6 +48,13 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
         _app = Views.Placeholder.App(key);
         _exists = _eligible = true;
     }
+
+    /// <summary>The app's bytes on every day its device collected: a collected day without it is a zero, not a gap.</summary>
+    public static List<(string Date, long Total)> HeatDays(AppDetail app) =>
+        [.. app.Daily.Where(d => d.Total is not null).Select(d => (d.Date, d.Total!.Value))];
+
+    /// <summary>Shorter than the overview's note, which says why a day is outlined: this one shares its line with a name.</summary>
+    public static string HeatNote(string app) => $"{app}'s daily totals. Outlined days were never collected, which is not the same as a quiet day.";
 
     public UIElement Build()
     {
@@ -113,7 +120,8 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
                 peak is null ? "Nothing moved in this range" : $"Heaviest day {Format.DayShort(peak.Date)} · {Format.Bytes(peak.Total!.Value)}",
                 range, DownUpBarChart.Daily(shownDays), rise);
         }));
-        // Hour of day straight after the daily chart, the "when" charts together.
+        page.Children.Add(Ui.Panel("Activity", HeatNote(app.Name), null, OverviewPage.HeatBody(ctx, HeatDays(app), new Route(PageKind.Activity, app.Key))));
+        // Hour of day straight after the heat map, the "when" charts together, as on the overview.
         page.Children.Add(OverviewPage.HourPanel(app.Hourly, phone ? "Local time on the phone, in Android's two-hour buckets" : "Local time, summed over all history"));
         // A collected day the app was idle is 0 in its series, a day never collected null.
         page.Children.Add(Parts.Rhythm(app.Daily, _rhythmRange, d => _rhythmRange = d));

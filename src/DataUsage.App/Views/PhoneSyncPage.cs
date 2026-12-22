@@ -21,7 +21,7 @@ namespace DataUsage.App.Views;
 /// </remarks>
 public sealed class PhoneSyncPage(PageContext ctx) : IPage
 {
-    private const int PageSize = Pages.PageSize;
+    private const int PageSize = Parts.RunsPageSize;
     private PhoneSyncData? _data;
     private int _page = 1;
 
@@ -50,13 +50,13 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
         var hours = data.HoursSinceSuccess;
         var late = hours > PhoneQueries.SyncWarnHours;
         var critical = hours > PhoneQueries.SyncCriticalHours;
-        var failing = data.ConsecutiveFailures >= 2;
+        var failing = data.ConsecutiveFailures >= SyncData.BrokenRuns;
         var runwayLow = data.RunwayDays < 14;
 
         if (critical || failing)
             page.Children.Add(Parts.Alert(failing ? "Uploads are being rejected" : "History is about to be lost",
                 failing
-                    ? $"The last {data.ConsecutiveFailures} uploads failed. See the reason in the upload history below."
+                    ? $"The last {data.ConsecutiveFailures} uploads failed. The reasons are under Recent errors."
                     : $"Nothing has been collected for {Math.Round(hours!.Value / 24)} days, and Android deletes its own per-app history after about {PhoneQueries.RetentionDays}.",
                 "Open Data Usage Reporter on the phone, check that usage access is still granted, and tap Sync now."));
 
@@ -75,6 +75,7 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
         cards.Margin = new Thickness(0, 0, 0, 18.4);
         page.Children.Add(cards);
 
+        if (Parts.RecentErrors(data.Errors) is { } errors) page.Children.Add(errors);
         page.Children.Add(UploadsPanel(data));
         page.Children.Add(Ui.Panel("How this differs from the collector", "Why a late phone is not the same emergency it would be on the PC.", null, Notes()));
         return page;

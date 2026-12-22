@@ -8,7 +8,32 @@ using Microsoft.Data.Sqlite;
 namespace DataUsage.Core.Query;
 
 /// <summary>A phone that has reported, for the sidebar. <see cref="Total"/> excludes tethering.</summary>
-public sealed record PhoneDevice(string Id, string Slug, string Label, string Release, int Sdk, string LastSeen, long Total);
+public sealed record PhoneDevice(string Id, string Slug, string Label, string Release, int Sdk, string LastSeen, long Total)
+{
+    /// <summary>When its newest upload that was stored was sent; null when none was.</summary>
+    public string? LastUploadAt { get; init; }
+
+    /// <summary>When its newest upload of any kind was sent.</summary>
+    public string? LastAttemptAt { get; init; }
+
+    /// <summary>Uploads refused since the last stored one.</summary>
+    public int Rejected { get; init; }
+
+    /// <summary>A month silent: put away rather than failing, so nothing keeps marking it.</summary>
+    private const double RetiredHours = 30 * 24;
+
+    /// <summary>
+    /// What the sidebar marks: uploads being refused, or none for longer than
+    /// Sync Status calls late. A late phone has lost nothing yet (Android keeps
+    /// ~90 days), which is why that one is not <see cref="DeviceProblem.Failing"/>.
+    /// </summary>
+    public DeviceProblem? Problem(DateTime nowUtc)
+    {
+        double? Since(string? at) => at is not null && Format.TryInstant(at, out var t) ? (nowUtc - t).TotalHours : null;
+        if (Rejected >= SyncData.BrokenRuns && Since(LastAttemptAt) < RetiredHours) return new("uploads are being rejected", true);
+        return Since(LastUploadAt) is { } h and > PhoneQueries.SyncWarnHours and < RetiredHours ? new($"last upload {Format.Relative(h)}", false) : null;
+    }
+}
 
 /// <summary>What only a phone's overview shows. <see cref="Tethering"/> is never in any other figure.</summary>
 public sealed record PhoneExtras(long Wifi, long Mobile, long Tethering, IReadOnlyList<HourPoint> Hourly);
@@ -26,7 +51,10 @@ public sealed record PhoneSyncData(
     long Records,
     long Apps,
     int Days,
-    double? RunwayDays);
+    double? RunwayDays)
+{
+    public RecentErrors Errors { get; init; } = RecentErrors.None;
+}
 
 /// <summary>
 /// Every read a phone's pages make, a port of the web dashboard's
@@ -123,12 +151,16 @@ public sealed partial class PhoneQueries(string databasePath, string deviceId) :
             using var cmd = db.CreateCommand();
             cmd.CommandText = """
                 SELECT d.device_id, d.label, d.android_release, d.sdk, d.last_seen,
-                       (SELECT COALESCE(SUM(rx_bytes + tx_bytes), 0) FROM android_usage_records u WHERE u.device_id = d.device_id AND u.uid != -5)
+                       (SELECT COALESCE(SUM(rx_bytes + tx_bytes), 0) FROM android_usage_records u WHERE u.device_id = d.device_id AND u.uid != -5),
+                       (SELECT MAX(received_at) FROM android_sync_log l WHERE l.device_id = d.device_id AND l.status = 'success'),
+                       (SELECT MAX(received_at) FROM android_sync_log l WHERE l.device_id = d.device_id),
+                       (SELECT COUNT(*) FROM android_sync_log l WHERE l.device_id = d.device_id AND l.status != 'success' AND l.received_at >
+                           COALESCE((SELECT MAX(received_at) FROM android_sync_log o WHERE o.device_id = d.device_id AND o.status = 'success'), ''))
                 FROM android_devices d ORDER BY d.rowid
                 """;
-            var rows = new List<(string Id, string Label, string Release, int Sdk, string Seen, long Total)>();
+            var rows = new List<(string Id, string Label, string Release, int Sdk, string Seen, long Total, string? Ok, string? Tried, int Rejected)>();
             using (var r = cmd.ExecuteReader())
-                while (r.Read()) rows.Add((r.GetString(0), r.GetString(1), r.GetString(2), r.GetInt32(3), r.GetString(4), r.GetInt64(5)));
+                while (r.Read()) rows.Add((r.GetString(0), r.GetString(1), r.GetString(2), r.GetInt32(3), r.GetString(4), r.GetInt64(5), S(r, 6), S(r, 7), r.GetInt32(8)));
             // Two phones of one model would collide on a slug and share a
             // logo folder; the second gets a suffix, as on the web.
             var seen = new Dictionary<string, int>();
@@ -137,7 +169,7 @@ public sealed partial class PhoneQueries(string databasePath, string deviceId) :
                     var label = x.Label.Length > 0 ? x.Label : x.Id;
                     var slug = Slug(label);
                     var n = seen[slug] = seen.GetValueOrDefault(slug) + 1;
-                    return new PhoneDevice(x.Id, n == 1 ? slug : $"{slug}-{n}", label, x.Release, x.Sdk, x.Seen, x.Total);
+                    return new PhoneDevice(x.Id, n == 1 ? slug : $"{slug}-{n}", label, x.Release, x.Sdk, x.Seen, x.Total) { LastUploadAt = x.Ok, LastAttemptAt = x.Tried, Rejected = x.Rejected };
                 })
                 .OrderByDescending(d => d.Total).ToList();
         }
@@ -486,7 +518,11 @@ public sealed partial class PhoneQueries(string databasePath, string deviceId) :
         // From the NEWEST STORED bucket, not the last upload: an upload that
         // stored nothing new bought no runway.
         double? runway = span.Newest is not null && Format.TryInstant(span.Newest, out var nb) ? RetentionDays - (DateTime.UtcNow - nb).TotalDays : null;
-        return new PhoneSyncData(uploads, total, lastOk, hours, failures, span.Newest, span.N, span.U, span.D, runway);
+        var since = RecentErrors.Since(DateTime.UtcNow);
+        var errors = new RecentErrors(
+            Rows(db, "SELECT received_at, error FROM android_sync_log WHERE device_id = $p0 AND error IS NOT NULL AND received_at >= $p1 ORDER BY received_at DESC, id DESC LIMIT $p2", r => (r.GetString(0), r.GetString(1)), since, RecentErrors.Max),
+            (long)(Scalar(db, "SELECT COUNT(*) FROM android_sync_log WHERE device_id = $p0 AND error IS NOT NULL AND received_at >= $p1", since) ?? 0L));
+        return new PhoneSyncData(uploads, total, lastOk, hours, failures, span.Newest, span.N, span.U, span.D, runway) { Errors = errors };
     });
 
     /// <summary>Hours since the last successful upload, for the overview's head line.</summary>

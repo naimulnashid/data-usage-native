@@ -5,7 +5,9 @@ using System.Text;
 using System.Text.Json;
 using DataUsage.Core.Android;
 using DataUsage.Core.Naming;
+using DataUsage.Core.Data;
 using DataUsage.Core.Query;
+using DataUsage.Core.Srum;
 using Microsoft.Data.Sqlite;
 
 namespace DataUsage.Core.Tests;
@@ -238,6 +240,70 @@ public class PhoneTests
         Assert.DoesNotContain(apps.Apps, a => a.Key == "-5");
         Assert.DoesNotContain("-5", q.Timeline().Pages.Values);
         Assert.Equal(1000, q.Extras(Scope.All).Tethering);
+    }
+
+    [Fact]
+    public void RecentErrorsAreTheLastWeeksWhicheverPageIsOpen()
+    {
+        using var t = new TestDb();
+        Seed(t, Bucket(10001, "2026-11-01", "wifi", 100, 0));
+        void Log(bool pc, string device, double daysAgo, string? error) => UsageDb.Exec(t.Conn,
+            pc ? "INSERT INTO sync_log(started_at, status, error) VALUES($at, $s, $e)"
+               : "INSERT INTO android_sync_log(device_id, received_at, status, error) VALUES('" + device + "', $at, $s, $e)",
+            ("$at", SrumFields.IsoUtc(DateTime.UtcNow.AddDays(-daysAgo))), ("$s", error is null ? "success" : pc ? "failed" : "rejected"), ("$e", (object?)error ?? DBNull.Value));
+        foreach (var pc in new[] { true, false })
+        {
+            Log(pc, Device, 40, "old");
+            for (var i = 0; i < 6; i++) Log(pc, Device, 6 - i * 0.1, $"e{i}");
+            for (var i = 0; i < 30; i++) Log(pc, Device, 0.1, null);
+        }
+        Log(false, "another-phone", 1, "not this phone's");
+        foreach (var errors in new[] { new UsageQueries(t.Path_).Sync(25, 0).Errors, new PhoneQueries(t.Path_, Device).Sync(25, 25).Errors })
+        {
+            Assert.Equal(6, errors.Total);
+            Assert.Equal(["e5", "e4", "e3", "e2", "e1"], errors.Shown.Select(e => e.Error));
+        }
+    }
+
+    [Theory]
+    [InlineData(70, 0, null)]    // three days is the schedule's slack
+    [InlineData(80, 0, false)]   // late: Sync Status says so too, and nothing is lost yet
+    [InlineData(80, 2, true)]    // refused
+    [InlineData(1, 1, null)]     // one refusal is noise
+    [InlineData(800, 0, null)]   // over a month: put away, not failing
+    [InlineData(800, 5, null)]
+    public void ThePhoneMarkFollowsSyncStatusUntilThePhoneIsPutAway(int hoursAgo, int rejected, bool? failing)
+    {
+        var now = new DateTime(2026, 12, 23, 0, 0, 0, DateTimeKind.Utc);
+        var at = SrumFields.IsoUtc(now.AddHours(-hoursAgo));
+        var phone = new PhoneDevice("id", "p", "P", "16", 36, at, 0) { LastUploadAt = at, LastAttemptAt = at, Rejected = rejected };
+        Assert.Equal(failing, phone.Problem(now)?.Failing);
+        Assert.Null((phone with { LastUploadAt = null, LastAttemptAt = null }).Problem(now));
+    }
+
+    [Theory]
+    [InlineData(10, 0, false)]
+    [InlineData(10, 1, false)]
+    [InlineData(10, 2, true)]
+    [InlineData(49, 0, true)]
+    public void ThisPcIsMarkedWhenItsCollectorStopsOrFails(int hoursAgo, int failures, bool marked)
+    {
+        var now = new DateTime(2026, 12, 23, 0, 0, 0, DateTimeKind.Utc);
+        var at = SrumFields.IsoUtc(now.AddHours(-hoursAgo));
+        var ok = new SyncRun(1, at, at, "success", 0, 0, 0, null, null, null, null, null);
+        Assert.Equal(marked, new SyncData([ok], 1, ok, hoursAgo, 0, null, failures).Problem(now) is not null);
+        Assert.Null(new SyncData([], 0, null, null, 0, null, 0).Problem(now));
+    }
+
+    [Fact]
+    public void RefusalsSinceTheLastStoredUploadAreCounted()
+    {
+        using var t = new TestDb();
+        Seed(t, Bucket(10001, "2026-11-01", "wifi", 100, 0));
+        foreach (var (day, status) in new[] { ("2027-01-01", "rejected"), ("2027-01-02", "success"), ("2027-01-03", "rejected"), ("2027-01-04", "rejected") })
+            UsageDb.Exec(t.Conn, "INSERT INTO android_sync_log(device_id, received_at, status) VALUES('" + Device + "', $at, $s)", ("$at", day + "T00:00:00.000Z"), ("$s", status));
+        var phone = PhoneQueries.Devices(t.Path_).Single();
+        Assert.Equal((2, "2027-01-02T00:00:00.000Z", "2027-01-04T00:00:00.000Z"), (phone.Rejected, phone.LastUploadAt, phone.LastAttemptAt));
     }
 
     [Fact]

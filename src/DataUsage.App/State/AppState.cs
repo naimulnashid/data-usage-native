@@ -26,6 +26,7 @@ public sealed class AppState : IDisposable
     private FileSystemWatcher? _watcher;
     private DispatcherQueueTimer? _debounce;
     private string? _signature;
+    private readonly DispatcherQueueTimer _health;
 
     public AppState(DispatcherQueue ui, UiSettings settings)
     {
@@ -34,6 +35,27 @@ public sealed class AppState : IDisposable
         Logos = new LogoStore(ui);
         Logos.Changed += () => _ = ReloadAsync();
         Open();
+        // A collection that stopped writes nothing, so its mark comes from a clock.
+        _health = ui.CreateTimer();
+        _health.Interval = TimeSpan.FromMinutes(1);
+        _health.Tick += (_, _) => CheckHealth();
+        _health.Start();
+    }
+
+    /// <summary>Raised on the UI thread when a device's sidebar mark comes or goes.</summary>
+    public event Action? HealthChanged;
+
+    /// <summary>What is wrong with a device (null for this PC), for the sidebar; null when nothing is.</summary>
+    public DeviceProblem? Problem(PhoneDevice? phone) => phone is null ? Sync?.Problem(DateTime.UtcNow) : phone.Problem(DateTime.UtcNow);
+
+    private string _problems = "";
+
+    private void CheckHealth()
+    {
+        var now = string.Join('|', Phones.Select(Problem).Prepend(Problem(null)).Select(p => p?.Text));
+        if (now == _problems) return;
+        _problems = now;
+        HealthChanged?.Invoke();
     }
 
     public string? DataDir { get; private set; }
@@ -234,6 +256,7 @@ public sealed class AppState : IDisposable
             PhoneHoursSinceSuccess = result.PhoneHours;
             // A phone's first upload adds it to the sidebar without a restart.
             Phones = result.Phones;
+            CheckHealth();
             Version++;
             Changed?.Invoke();
         }
@@ -302,6 +325,7 @@ public sealed class AppState : IDisposable
 
     public void Dispose()
     {
+        _health.Stop();
         _watcher?.Dispose();
         Logos.Dispose();
     }

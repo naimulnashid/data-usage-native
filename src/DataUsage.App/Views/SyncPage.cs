@@ -16,7 +16,7 @@ namespace DataUsage.App.Views;
 /// </summary>
 public sealed class SyncPage(PageContext ctx) : IPage
 {
-    private const int PageSize = Pages.PageSize;
+    private const int PageSize = Parts.RunsPageSize;
     private SyncData? _data;
     private TaskInfo? _collector, _snapshot;
     private int _page = 1;
@@ -54,9 +54,9 @@ public sealed class SyncPage(PageContext ctx) : IPage
         var hours = data.HoursSinceSuccess;
         // Hourly cadence. A few hours is a laptop that slept - the task catches
         // up on waking - while 48h+ means the task itself has stopped.
-        var stale = hours > 48;
+        var stale = hours > SyncData.StaleHours;
         var warn = hours > 3 && !stale;
-        var broken = data.ConsecutiveFailures >= 2;
+        var broken = data.ConsecutiveFailures >= SyncData.BrokenRuns;
         var missing = _collector is { Exists: false } || _snapshot is { Exists: false };
 
         if (missing)
@@ -83,6 +83,7 @@ public sealed class SyncPage(PageContext ctx) : IPage
         cards.Margin = new Thickness(0, 0, 0, 18.4);
         page.Children.Add(cards);
 
+        if (Parts.RecentErrors(data.Errors) is { } errors) page.Children.Add(errors);
         page.Children.Add(RunsPanel(data));
         page.Children.Add(TasksPanel());
 
@@ -128,24 +129,6 @@ public sealed class SyncPage(PageContext ctx) : IPage
                 ctx.Redraw();
             };
             body.Children.Add(pager);
-        }
-
-        var errors = data.Runs.Where(r => r.Error is not null).Take(5).ToList();
-        if (errors.Count > 0)
-        {
-            var box = new StackPanel { Margin = new Thickness(0, 22, 0, 0), Spacing = 6 };
-            var head = Parts.StatLabel("Recent errors");
-            head.Margin = new Thickness(0, 0, 0, 4);
-            box.Children.Add(head);
-            foreach (var r in errors)
-            {
-                var line = Ui.Text("", TextStyle.Small, 400, OnyxTheme.DangerBrush, wrap: true);
-                line.FontFamily = OnyxFonts.Mono;
-                line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = Format.DateTimeLocal(r.StartedAt), Foreground = OnyxTheme.TextDimBrush });
-                line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = " — " + r.Error });
-                box.Children.Add(new Border { Background = OnyxTheme.DangerDimBrush, CornerRadius = new CornerRadius(Ui.RadiusSmall), Padding = new Thickness(13, 10, 13, 10), Child = line });
-            }
-            body.Children.Add(box);
         }
 
         return Ui.Panel("Run history", "A run that inserts 0 rows is normal and healthy — it means nothing new had accumulated since the last one.", aside, body);

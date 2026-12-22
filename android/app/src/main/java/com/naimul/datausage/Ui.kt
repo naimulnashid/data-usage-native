@@ -173,6 +173,12 @@ class Ui(private val context: Context) {
         setOnClickListener { onClick() }
     }
 
+    /** Dims a button that would do nothing just now, and stops it answering. */
+    fun enable(button: View, on: Boolean) {
+        button.isEnabled = on
+        button.alpha = if (on) 1f else 0.6f
+    }
+
     /** A small button that sits at the end of a row. */
     fun smallButton(label: String, onClick: () -> Unit) = TextView(context).apply {
         text = label

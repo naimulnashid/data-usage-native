@@ -71,6 +71,7 @@ class MainActivity : Activity() {
     private lateinit var connectionNote: Ui.Note
     private lateinit var connectionAddress: TextView
     private lateinit var connectionToggle: TextView
+    private lateinit var testButton: TextView
 
     private val chips = mutableMapOf<Int, TextView>()
     private lateinit var meteredSwitch: Switch
@@ -78,6 +79,13 @@ class MainActivity : Activity() {
     private lateinit var statusScrim: View
 
     private var syncing = false
+    /**
+     * A setup or a test is waiting on the network. One request at a time: a
+     * sync started halfway through a setup would read an address and a key
+     * that are being replaced, and two answers would write over each other.
+     */
+    private var asking = false
+    private val busy get() = syncing || asking
     /** Whether the folded "Your PC" card has been opened; only the inbox folds it. */
     private var editingPc = false
 
@@ -283,11 +291,10 @@ class MainActivity : Activity() {
         tokenField = token.apply { setText(prefs.token) }
         body.addView(tokenBox)
 
-        body.addView(
-            ui.button("Save and test connection") { saveAndTest() }.apply {
-                (layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(16)
-            },
-        )
+        testButton = ui.button("Save and test connection") { saveAndTest() }.apply {
+            (layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(16)
+        }
+        body.addView(testButton)
         connectionNote = ui.note()
         body.addView(connectionNote.view)
         return connection.view
@@ -447,7 +454,7 @@ class MainActivity : Activity() {
     }
 
     private fun setUpInbox() {
-        if (!save()) return
+        if (busy || !save()) return
         if (prefs.serverUrl.isEmpty() || prefs.token.isEmpty()) {
             inboxNote.say(Ui.Tone.BAD, "Enter the PC's address and token first. The phone must be on the same network as the PC.")
             editingPc = true
@@ -455,6 +462,8 @@ class MainActivity : Activity() {
             return
         }
         inboxNote.say(Ui.Tone.BUSY, "Asking the PC…")
+        asking = true
+        refreshStatus()
         Thread {
             // Null when it worked: the card's own badge and key then say so.
             val problem = try {
@@ -476,6 +485,7 @@ class MainActivity : Activity() {
                 listOfNotNull(e.message ?: e.javaClass.simpleName, ServerAddress.failureHint(prefs.serverUrl)).joinToString("\n")
             }
             runOnUiThread {
+                asking = false
                 if (problem == null) {
                     inboxNote.clear()
                     toast("Cloud inbox on")
@@ -505,13 +515,15 @@ class MainActivity : Activity() {
     }
 
     private fun saveAndTest() {
-        if (!save()) return
+        if (busy || !save()) return
         if (!prefs.isConfigured) {
             connectionNote.say(Ui.Tone.BAD, "Enter the token from your PC too.")
             goTo(tokenField)
             return
         }
         connectionNote.say(Ui.Tone.BUSY, "Connecting…")
+        asking = true
+        refreshStatus()
         // With the inbox on, it is the inbox that is tried, not the address.
         val inbox = prefs.usesInbox
         Thread {
@@ -522,6 +534,7 @@ class MainActivity : Activity() {
             }
             val hint = if (result.ok || inbox) null else ServerAddress.failureHint(prefs.serverUrl)
             runOnUiThread {
+                asking = false
                 if (result.ok) connectionNote.say(Ui.Tone.GOOD, if (inbox) "Saved. Cloud inbox reachable." else "Connected to your PC.")
                 else connectionNote.say(Ui.Tone.BAD, listOfNotNull(result.message, hint).joinToString("\n"))
                 refreshStatus()
@@ -530,7 +543,7 @@ class MainActivity : Activity() {
     }
 
     private fun syncNow() {
-        if (syncing || !save()) return
+        if (busy || !save()) return
         syncing = true
         refreshStatus()
         Thread {
@@ -555,6 +568,7 @@ class MainActivity : Activity() {
      * larger value replaces a smaller one.
      */
     private fun confirmFullResync() {
+        if (busy) return
         if (addressProblem() != null) {
             syncNow() // shows the problem, keeps the watermark
             return
@@ -563,6 +577,7 @@ class MainActivity : Activity() {
             .setTitle("Re-send everything?")
             .setMessage("About 90 days of history, possibly tens of MB.")
             .setPositiveButton("Re-send") { _, _ ->
+                if (busy) return@setPositiveButton
                 prefs.syncedThrough = 0
                 // How it goes is on the status card, at the top.
                 scroll.smoothScrollTo(0, 0)
@@ -611,7 +626,8 @@ class MainActivity : Activity() {
         statLastRun.text = if (prefs.lastResultAt > 0) relative(prefs.lastResultAt) else "Never"
         val step = step()
         primaryButton.text = if (syncing) "Syncing…" else step.label
-        primaryButton.alpha = if (syncing) 0.6f else 1f
+        ui.enable(primaryButton, !busy)
+        ui.enable(testButton, !busy)
 
         /* Permissions: shown only while something is missing, with the fix,
            unless the big button above is already that fix. */
@@ -704,6 +720,7 @@ class MainActivity : Activity() {
             inboxText.text = "Sync from anywhere, even with the PC off."
             inboxActions.addView(ui.button("Set up from the PC", Ui.Kind.SECONDARY) { setUpInbox() })
         }
+        for (i in 0 until inboxActions.childCount) ui.enable(inboxActions.getChildAt(i), !busy)
     }
 
     /** What the system accepted, not what was asked for. */
