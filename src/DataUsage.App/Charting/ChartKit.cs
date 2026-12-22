@@ -190,17 +190,51 @@ public static class ChartKit
         return new PathGeometry { Figures = { figure } };
     }
 
-    /// <summary>A rectangle with only its right corners rounded: the end of a horizontal bar.</summary>
-    public static Geometry RoundedRight(Rect r, double radius)
+    /// <summary>
+    /// A bar in two halves with one rounded end between them, <paramref name="first"/>
+    /// long from the axis and the rest the second. The end is cut from the whole
+    /// bar, so a second half thinner than the corner, or none, still leaves it
+    /// round. Null for a half with no length.
+    /// </summary>
+    /// <param name="up">A column growing up, rounded at its top; otherwise a bar growing right.</param>
+    public static (Geometry? First, Geometry? Second) SplitBar(Rect r, double first, double radius, bool up)
     {
-        radius = Math.Max(0, Math.Min(radius, Math.Min(r.Width, r.Height / 2)));
-        var figure = new PathFigure { StartPoint = new Point(r.Left, r.Top), IsClosed = true };
-        figure.Segments.Add(new LineSegment { Point = new Point(r.Right - radius, r.Top) });
-        figure.Segments.Add(new ArcSegment { Point = new Point(r.Right, r.Top + radius), Size = new Size(radius, radius), SweepDirection = SweepDirection.Clockwise });
-        figure.Segments.Add(new LineSegment { Point = new Point(r.Right, r.Bottom - radius) });
-        figure.Segments.Add(new ArcSegment { Point = new Point(r.Right - radius, r.Bottom), Size = new Size(radius, radius), SweepDirection = SweepDirection.Clockwise });
-        figure.Segments.Add(new LineSegment { Point = new Point(r.Left, r.Bottom) });
-        return new PathGeometry { Figures = { figure } };
+        var length = up ? r.Height : r.Width;
+        var breadth = up ? r.Width : r.Height;
+        radius = Math.Max(0, Math.Min(radius, Math.Min(length, breadth / 2)));
+        var shoulder = length - radius;
+        first = Math.Clamp(first, 0, length);
+
+        Point At(double along, double across) => up ? new Point(r.Left + across, r.Bottom - along) : new Point(r.Left + along, r.Top + across);
+        // How far the rounded end has come in from the bar's side at this length.
+        double Inset(double along)
+        {
+            var past = along - shoulder;
+            return past <= 0 ? 0 : radius - Math.Sqrt(Math.Max(0, radius * radius - past * past));
+        }
+        Geometry? Part(double from, double to)
+        {
+            if (to - from <= 0) return null;
+            var figure = new PathFigure { StartPoint = At(from, Inset(from)), IsClosed = true };
+            void Line(double along, double across) => figure.Segments.Add(new LineSegment { Point = At(along, across) });
+            void Arc(double along, double across) => figure.Segments.Add(new ArcSegment { Point = At(along, across), Size = new Size(radius, radius), SweepDirection = SweepDirection.Clockwise });
+            if (to <= shoulder)
+            {
+                Line(to, 0);
+                Line(to, breadth);
+            }
+            else
+            {
+                if (from < shoulder) Line(shoulder, 0);
+                Arc(to, Inset(to));
+                Line(to, breadth - Inset(to));
+                var back = Math.Max(from, shoulder);
+                Arc(back, breadth - Inset(back));
+            }
+            if (from < shoulder) Line(from, breadth);
+            return new PathGeometry { Figures = { figure } };
+        }
+        return (Part(0, first), Part(first, length));
     }
 
     private static void Animate(DependencyObject target, string property, int ms, int delayMs = 0)

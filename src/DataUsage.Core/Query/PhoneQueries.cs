@@ -421,7 +421,11 @@ public sealed partial class PhoneQueries(string databasePath, string deviceId) :
         var names = NamesOf(db);
         var rows = Rows(db, $"SELECT local_date, uid, SUM(rx_bytes + tx_bytes) FROM android_usage_records WHERE device_id = $p0 AND {NotTether} GROUP BY local_date, uid",
                 r => (D: r.GetString(0), Uid: r.GetInt64(1), B: L(r, 2)))
-            .Select(x => (x.D, Name: LabelFor(x.Uid, names).Name, x.B)).ToList();
+            .Select(x =>
+            {
+                var label = LabelFor(x.Uid, names);
+                return (x.D, Key: Key(label.Uid), label.Name, x.B);
+            }).ToList();
         var h = History(db);
 
         TimelineRange Build(int days)
@@ -429,7 +433,7 @@ public sealed partial class PhoneQueries(string databasePath, string deviceId) :
             var from = ScopeFrom(db, new Scope(days));
             var totalByApp = new Dictionary<string, long>();
             var perDay = new SortedDictionary<string, Dictionary<string, long>>(StringComparer.Ordinal);
-            foreach (var (d, name, b) in rows)
+            foreach (var (d, _, name, b) in rows)
             {
                 if (string.CompareOrdinal(d, from) < 0) continue;
                 totalByApp[name] = totalByApp.GetValueOrDefault(name) + b;
@@ -457,7 +461,7 @@ public sealed partial class PhoneQueries(string databasePath, string deviceId) :
 
         var hourly = Days.FillHours(Rows(db, $"SELECT local_hour, SUM(tx_bytes), SUM(rx_bytes) FROM android_usage_records WHERE device_id = $p0 AND {NotTether} GROUP BY local_hour ORDER BY local_hour",
             r => new HourPoint((int)L(r, 0), L(r, 1), L(r, 2))), step: 2);
-        return new TimelineData(Scope.Ranges.ToDictionary(d => d, Build), hourly);
+        return new TimelineData(Scope.Ranges.ToDictionary(d => d, Build), hourly, TimelineData.PagesOf(rows, EarnsDetailPage));
     });
 
     // ---- Sync ----------------------------------------------------------------------

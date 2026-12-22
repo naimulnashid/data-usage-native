@@ -236,6 +236,7 @@ public class PhoneTests
         var apps = q.ByApp(Scope.All);
         Assert.Equal((100L, 1000L), (apps.NamedTotal, apps.Tethering));
         Assert.DoesNotContain(apps.Apps, a => a.Key == "-5");
+        Assert.DoesNotContain("-5", q.Timeline().Pages.Values);
         Assert.Equal(1000, q.Extras(Scope.All).Tethering);
     }
 

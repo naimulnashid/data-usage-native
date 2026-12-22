@@ -192,6 +192,11 @@ public static class AddPhone
         }
         var copy = Ui.Button("Copy", padding: new Thickness(11, 4, 11, 5));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(copy, $"Copy {label}");
+        void Say(string label) => copy.Content = Ui.Text(label, TextStyle.Small, 570, selectable: false);
+        var back = copy.DispatcherQueue.CreateTimer();
+        back.Interval = TimeSpan.FromSeconds(2);
+        back.IsRepeating = false;
+        back.Tick += (_, _) => Say("Copy");
         copy.Click += (_, _) =>
         {
             var data = new DataPackage();
@@ -199,7 +204,8 @@ public static class AddPhone
             // A secret stays out of the clipboard history and other devices.
             if (secret) Clipboard.SetContentWithOptions(data, new ClipboardContentOptions { IsAllowedInHistory = false, IsRoamable = false });
             else Clipboard.SetContent(data);
-            copy.Content = Ui.Text("Copied", TextStyle.Small, 570, selectable: false);
+            Say("Copied");
+            back.Start();
         };
         Put(copy, 3);
         return row;

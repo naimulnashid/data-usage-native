@@ -81,20 +81,11 @@ public sealed class DownUpBarChart : ChartSurface
             var b = _bars[i];
             var down = b.Received ?? 0;
             var up = b.Sent ?? 0;
-            if (down > 0)
-            {
-                var rect = new Rectangle { Width = barW, Height = Math.Max(0, Y(0) - Y(down)), Fill = AppTheme.DownBrush };
-                Canvas.SetLeft(rect, x + gap);
-                Canvas.SetTop(rect, Y(down));
-                layer.Children.Add(rect);
-            }
-            if (up > 0)
-            {
-                // The radius goes on the segment that ends the column.
-                var y0 = Y(down);
-                var y1 = Y(down + up);
-                layer.Children.Add(new Microsoft.UI.Xaml.Shapes.Path { Data = ChartKit.RoundedTop(new Rect(x + gap, y1, barW, Math.Max(0.5, y0 - y1)), _radius), Fill = AppTheme.UpBrush });
-            }
+            if (down + up <= 0) continue;
+            var y = Y(down + up);
+            var halves = ChartKit.SplitBar(new Rect(x + gap, y, barW, Math.Max(0.5, _plotBottom - y)), _plotBottom - Y(down), _radius, up: true);
+            if (halves.First is { } one) layer.Children.Add(new Microsoft.UI.Xaml.Shapes.Path { Data = one, Fill = AppTheme.DownBrush });
+            if (halves.Second is { } two) layer.Children.Add(new Microsoft.UI.Xaml.Shapes.Path { Data = two, Fill = AppTheme.UpBrush });
         }
         Plot.Children.Add(layer);
         ChartKit.CategoryLabels(Plot, [.. _bars.Select(b => b.Label)], centres, _plotBottom + ChartKit.XAxisHeight / 2 + 2, 0, W, every: _labelEvery);

@@ -520,6 +520,14 @@ public static class Ui
         return link;
     }
 
+    /// <summary>Whether a tap began on one of <paramref name="container"/>'s own buttons, which do their own thing.</summary>
+    public static bool FromButton(DependencyObject? from, DependencyObject container)
+    {
+        for (var d = from; d is not null && d != container; d = VisualTreeHelper.GetParent(d))
+            if (d is Microsoft.UI.Xaml.Controls.Primitives.ButtonBase) return true;
+        return false;
+    }
+
     /* ------------------------------------------------------------- Motion */
 
     /// <summary>

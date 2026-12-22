@@ -5,7 +5,6 @@ using DataUsage.Core.Query;
 using DataUsage.Core.View;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 
 namespace DataUsage.App.Views;
@@ -62,15 +61,18 @@ public sealed class AppsPage(PageContext ctx) : IPage
         var scale = ByteScale.For(shown.Count == 0 ? 0 : shown.Max(a => a.Total));
         var top = shown.Select(a => new RankBar(a.Key, a.Name, scale.Of(a.Total),
             AppTheme.Hex(AppTheme.App(ctx.State.Colors, a.Name)), a.Detailed, (scale.Of(a.Received), scale.Of(a.Sent)))).ToList();
-        page.Children.Add(Ui.Panel("Top 10", null, null,
-            new RankChart(top, scale.Bytes, scale.Tick, splitLabels: ("↓", "↑"), whole: "all named traffic",
-                open: b => ctx.Navigate(new Route(PageKind.App, b.Id)))));
+        var ranking = new StackPanel();
+        ranking.Children.Add(new RankChart(top, scale.Bytes, scale.Tick, splitLabels: ("↓", "↑"), whole: "all named traffic",
+            open: b => ctx.Navigate(new Route(PageKind.App, b.Id))));
+        // Each bar is its app's own colour, so the legend shows the pair in a neutral one.
+        ranking.Children.Add(Parts.DownUpLegend(OnyxTheme.SeriesOtherColor, OnyxTheme.Tint(OnyxTheme.SeriesOtherColor)));
+        page.Children.Add(Ui.Panel("Top 10", null, null, ranking));
         // Table | Grid redraws this card alone; a sort, a toggle under the list
         // or a letter typed redraws the list alone. Neither re-queries.
         page.Children.Add(OnyxRedrawable.Of((redraw, rise) =>
         {
             var apps = new StackPanel();
-            apps.Children.Add(SearchBox());
+            apps.Children.Add(ctx.State.AppsView == "grid" ? WithSort(SearchBox()) : SearchBox());
             apps.Children.Add(OnyxRedrawable.Of((list, listRise) =>
             {
                 _refreshList = list;
@@ -215,6 +217,67 @@ public sealed class AppsPage(PageContext ctx) : IPage
         }
     }
 
+    // The table's columns, in its order: what either view can be sorted by.
+    private static readonly (string Key, string Label)[] Sorts = [("name", "App"), ("sent", "Sent"), ("received", "Received"), ("total", "Total"), ("rows", "Records")];
+
+    /// <summary>
+    /// The grid's stand-in for the table's headers, right of the search: what
+    /// to sort by, and a button that turns the order round. Both views share
+    /// the one order, so switching between them keeps it.
+    /// </summary>
+    private Grid WithSort(Grid search)
+    {
+        var row = new Grid { ColumnSpacing = 10, Margin = search.Margin };
+        search.Margin = new Thickness(0);
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.Children.Add(search);
+
+        var turn = Ui.Button("", padding: new Thickness(12, 0, 12, 0));
+        turn.VerticalAlignment = VerticalAlignment.Stretch;
+        void Mark()
+        {
+            turn.Content = Ui.Text(_asc ? "↑" : "↓", TextStyle.Small, 600, selectable: false);
+            var says = (_sort == "name", _asc) switch
+            {
+                (true, true) => "A to Z",
+                (true, false) => "Z to A",
+                (false, true) => "Smallest first",
+                _ => "Largest first",
+            };
+            Ui.SetTip(turn, says);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(turn, $"Order: {says}");
+        }
+        Mark();
+        turn.Click += (_, _) =>
+        {
+            _asc = !_asc;
+            Mark();
+            _refreshList?.Invoke();
+        };
+
+        var box = new ComboBox { FontFamily = OnyxFonts.Sans, FontSize = OnyxText.Size(TextStyle.Small), MinWidth = 124, VerticalAlignment = VerticalAlignment.Stretch, CornerRadius = new CornerRadius(OnyxMetrics.RadiusSm), BorderBrush = OnyxTheme.BorderStrongBrush };
+        foreach (var (_, label) in Sorts) box.Items.Add(label);
+        box.SelectedIndex = Array.FindIndex(Sorts, s => s.Key == _sort);
+        Ui.SetTip(box, "Sort by");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, "Sort by");
+        OnyxCursor.Hand(box);
+        box.SelectionChanged += (_, _) =>
+        {
+            if (box.SelectedIndex < 0 || Sorts[box.SelectedIndex].Key == _sort) return;
+            _sort = Sorts[box.SelectedIndex].Key;
+            _asc = _sort == "name";
+            Mark();
+            _refreshList?.Invoke();
+        };
+        Microsoft.UI.Xaml.Controls.Grid.SetColumn(box, 1);
+        Microsoft.UI.Xaml.Controls.Grid.SetColumn(turn, 2);
+        row.Children.Add(box);
+        row.Children.Add(turn);
+        return row;
+    }
+
     /// <summary>Table or Grid, remembered with the app's preferences.</summary>
     private Border ViewToggle(Action redraw) =>
         OnyxSwitch.Of([("table", "Table", "", "Show apps as a table"), ("grid", "Grid", "", "Show apps as a grid")], ctx.State.AppsView, view =>
@@ -311,7 +374,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
 
         foreach (var a in rows)
         {
-            var name = AppActions.NameCell(ctx, a.Key, a.Name, a.BaseName, a.Detailed, hidden: a.Hidden, candidates: candidates);
+            var (name, hover) = AppActions.NameCell(ctx, a.Key, a.Name, a.BaseName, a.Detailed, hidden: a.Hidden, candidates: candidates);
             if (a.Hidden) name.Opacity = 0.6;
             table.AddRow([
                 name,
@@ -319,7 +382,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
                 DataTable.Cell(Format.Bytes(a.Received)),
                 DataTable.Cell(Format.Bytes(a.Total), weight: 600),
                 DataTable.Cell(Format.Count(a.Rows), OnyxTheme.TextFaintBrush),
-            ]);
+            ], onOpen: a.Detailed ? () => ctx.Navigate(new Route(PageKind.App, a.Key)) : null, onHover: hover);
         }
         return table.Build();
     }
@@ -396,7 +459,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
                 OnyxCursor.Hand(card);
                 card.Tapped += (_, e) =>
                 {
-                    if (FromButton(e.OriginalSource as DependencyObject, card)) return;
+                    if (Ui.FromButton(e.OriginalSource as DependencyObject, card)) return;
                     ctx.Navigate(new Route(PageKind.App, a.Key));
                 };
             }
@@ -406,13 +469,5 @@ public sealed class AppsPage(PageContext ctx) : IPage
             return (UIElement)card;
         }).ToArray();
         return Parts.Grid(205, cards);
-    }
-
-    /// <summary>Whether a tap began on one of the card's own buttons.</summary>
-    private static bool FromButton(DependencyObject? from, DependencyObject card)
-    {
-        for (var d = from; d is not null && d != card; d = VisualTreeHelper.GetParent(d))
-            if (d is ButtonBase) return true;
-        return false;
     }
 }

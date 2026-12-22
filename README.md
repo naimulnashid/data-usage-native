@@ -99,10 +99,10 @@ settings. It has one theme, dark; everything shown is invented too.
   the daily trend with the heaviest day and days well above trend marked; a
   six-month activity heat map (Expand for the full history); the average day
   hour of day; by day of week and by month (averages over collected days,
-  never totals); daily traffic by app; an optional "one app vs everything else" split; and
+  never totals); daily traffic by app, its legend linking to each app; an optional "one app vs everything else" split; and
   **where it went**: Wi-Fi against wired, and each network on a ring.
 - **By App**: the top 10 as download/upload bars, and every app as a table or a
-  grid of cards, with a search that also finds the apps folded away or hidden
+  grid of cards, sortable either way, with a search that also finds the apps folded away or hidden
   (`/` or Ctrl+F). Hide an app you do not want listed, or merge one app into
   another (and separate it again). Apps with enough history open a detail
   page: daily usage, hour of day, by day of week and by month, by network, the

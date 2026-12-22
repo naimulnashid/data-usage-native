@@ -118,7 +118,9 @@ public sealed class DataTable
     public static TextBlock Cell(string text, Brush? brush = null, int weight = 400, bool numeric = true, TextStyle style = TextStyle.Body) =>
         Ui.Text(text, style, weight, brush ?? OnyxTheme.TextBrush, numeric: numeric);
 
-    public void AddRow(IReadOnlyList<UIElement?> cells, bool separatorAbove = false)
+    /// <param name="onOpen">What pressing the row anywhere but on its own buttons does; null for a row that goes nowhere.</param>
+    /// <param name="onHover">Told when the pointer comes onto the row and when it leaves.</param>
+    public void AddRow(IReadOnlyList<UIElement?> cells, bool separatorAbove = false, Action? onOpen = null, Action<bool>? onHover = null)
     {
         _grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var row = _row++;
@@ -134,10 +136,29 @@ public sealed class DataTable
         Grid.SetRow(wash, row);
         Grid.SetColumnSpan(wash, _columns.Count);
         _grid.Children.Add(wash);
-        void Lit(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) => wash.Background = OnyxTheme.SurfaceHoverBrush;
-        void Unlit(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) => wash.Background = OnyxTheme.TransparentBrush;
+        void Lit(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+        {
+            wash.Background = OnyxTheme.SurfaceHoverBrush;
+            onHover?.Invoke(true);
+        }
+        void Unlit(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+        {
+            wash.Background = OnyxTheme.TransparentBrush;
+            onHover?.Invoke(false);
+        }
+        void Opens(FrameworkElement part)
+        {
+            if (onOpen is null) return;
+            // Text in the row can still be selected, so it keeps its I-beam.
+            if (part is not TextBlock) OnyxCursor.Hand(part);
+            part.Tapped += (_, e) =>
+            {
+                if (!Ui.FromButton(e.OriginalSource as DependencyObject, part)) onOpen();
+            };
+        }
         wash.PointerEntered += Lit;
         wash.PointerExited += Unlit;
+        Opens(wash);
 
         for (var i = 0; i < cells.Count && i < _columns.Count; i++)
         {
@@ -159,6 +180,7 @@ public sealed class DataTable
             // light the row too.
             content.PointerEntered += Lit;
             content.PointerExited += Unlit;
+            Opens(content);
             Grid.SetColumn(content, i);
             Grid.SetRow(content, row);
             _grid.Children.Add(content);

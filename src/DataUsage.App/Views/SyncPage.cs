@@ -71,7 +71,7 @@ public sealed class SyncPage(PageContext ctx) : IPage
                 broken
                     ? $"The last {data.ConsecutiveFailures} runs failed. New usage is not being saved, and SRUM evicts its own history after roughly 30 to 60 days."
                     : $"No successful run in {Math.Round(hours!.Value)} hours. Expected cadence is hourly.",
-                $"Check the log in `{AppPaths.LogsDir}`, then use Sync now to try a collection by hand."));
+                $"Check the log in `{AppPaths.LogsDir}`, then use Sync now to try a collection by hand.", OpenLogs()));
         }
 
         var lastColor = stale || broken ? OnyxTheme.DangerBrush : OnyxTheme.AccentBrightBrush;
@@ -149,6 +149,13 @@ public sealed class SyncPage(PageContext ctx) : IPage
         }
 
         return Ui.Panel("Run history", "A run that inserts 0 rows is normal and healthy — it means nothing new had accumulated since the last one.", aside, body);
+    }
+
+    private static Button OpenLogs()
+    {
+        var open = Ui.Button("Open logs folder");
+        open.Click += (_, _) => Shell.OpenFolder(AppPaths.LogsDir);
+        return open;
     }
 
     /// <summary>The two scheduled tasks as Windows reports them - the part the web page could not see.</summary>

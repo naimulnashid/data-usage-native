@@ -103,10 +103,28 @@ public sealed record TimelineRange(
     IReadOnlyList<(string Date, long?[] Values)> Points,
     IReadOnlyList<string> Series);
 
-/// <summary>Daily by app for every range in the chart's menu (keyed by days), and hour of day over all history.</summary>
+/// <summary>
+/// Daily by app for every range in the chart's menu (keyed by days), hour of
+/// day over all history, and the shown name to key of each app with a detail
+/// page, for the chart's legend to link to.
+/// </summary>
 public sealed record TimelineData(
     IReadOnlyDictionary<int, TimelineRange> Ranges,
-    IReadOnlyList<HourPoint> Hourly);
+    IReadOnlyList<HourPoint> Hourly,
+    IReadOnlyDictionary<string, string> Pages)
+{
+    /// <summary>
+    /// <see cref="Pages"/> from the chart's own per-day rows, so the page needs
+    /// no second read. Two of a phone's uids can share a label: the larger wins.
+    /// </summary>
+    public static Dictionary<string, string> PagesOf(IEnumerable<(string Date, string Key, string Name, long Bytes)> rows, Func<long, int, bool> earns)
+    {
+        var pages = new Dictionary<string, string>();
+        foreach (var app in rows.GroupBy(r => r.Key).Select(g => (g.Key, g.First().Name, Total: g.Sum(r => r.Bytes), Days: g.Select(r => r.Date).Distinct().Count())).OrderByDescending(a => a.Total))
+            if (earns(app.Total, app.Days)) pages.TryAdd(app.Name, app.Key);
+        return pages;
+    }
+}
 
 public sealed record SyncRun(
     long Id,

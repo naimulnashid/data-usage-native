@@ -99,25 +99,24 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
 
         // The series is all history, one entry per day, so a range is its tail;
         // the heaviest day is the range's own and sits in the subtitle, which
-        // leaves the head's right slot to the menu.
-        var shownDays = app.Daily.TakeLast(Math.Min(_range, app.Daily.Count)).ToList();
-        var peak = shownDays.Where(d => d.Total > 0).OrderByDescending(d => d.Total).FirstOrDefault();
-        var range = Parts.RangeBox(_range, d =>
+        // leaves the head's right slot to the menu. Only this card redraws.
+        page.Children.Add(OnyxRedrawable.Of((redraw, rise) =>
         {
-            _range = d;
-            ctx.Redraw();
-        }, "Daily usage range");
-        page.Children.Add(Ui.Panel("Daily usage",
-            peak is null ? "Nothing moved in this range" : $"Heaviest day {Format.DayShort(peak.Date)} · {Format.Bytes(peak.Total!.Value)}",
-            range, DownUpBarChart.Daily(shownDays)));
+            var shownDays = app.Daily.TakeLast(Math.Min(_range, app.Daily.Count)).ToList();
+            var peak = shownDays.Where(d => d.Total > 0).OrderByDescending(d => d.Total).FirstOrDefault();
+            var range = Parts.RangeBox(_range, d =>
+            {
+                _range = d;
+                redraw();
+            }, "Daily usage range");
+            return Ui.Panel("Daily usage",
+                peak is null ? "Nothing moved in this range" : $"Heaviest day {Format.DayShort(peak.Date)} · {Format.Bytes(peak.Total!.Value)}",
+                range, DownUpBarChart.Daily(shownDays), rise);
+        }));
         // Hour of day straight after the daily chart, the "when" charts together.
         page.Children.Add(OverviewPage.HourPanel(app.Hourly, phone ? "Local time on the phone, in Android's two-hour buckets" : "Local time, summed over all history"));
         // A collected day the app was idle is 0 in its series, a day never collected null.
-        page.Children.Add(Parts.Rhythm(app.Daily, _rhythmRange, d =>
-        {
-            _rhythmRange = d;
-            ctx.Redraw();
-        }));
+        page.Children.Add(Parts.Rhythm(app.Daily, _rhythmRange, d => _rhythmRange = d));
 
         if (app.Networks.Count > 0)
         {

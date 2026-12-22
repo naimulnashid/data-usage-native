@@ -154,7 +154,7 @@ public static class Parts
     }
 
     /// <summary>A red-bordered alert, for a genuinely failing collector.</summary>
-    public static Border Alert(string title, string body, string? detail = null)
+    public static Border Alert(string title, string body, string? detail = null, FrameworkElement? action = null)
     {
         var stack = new StackPanel();
         stack.Children.Add(Ui.Text(title, TextStyle.H2, 600, OnyxTheme.DangerBrush));
@@ -166,6 +166,12 @@ public static class Parts
             var d = Ui.Paragraph(detail, OnyxTheme.TextDimBrush);
             d.Margin = new Thickness(0, 9, 0, 0);
             stack.Children.Add(d);
+        }
+        if (action is not null)
+        {
+            action.HorizontalAlignment = HorizontalAlignment.Left;
+            action.Margin = new Thickness(0, 14, 0, 0);
+            stack.Children.Add(action);
         }
         var alert = new Border
         {
@@ -232,23 +238,31 @@ public static class Parts
     /// never totals: a day never collected (null) is left out, a collected
     /// quiet day counts. The weekday card carries the usual range; the month
     /// card is always the last twelve months, with its busiest in the head.
+    /// A new range redraws the weekday card alone; <paramref name="changed"/>
+    /// only remembers it.
     /// </summary>
     public static Microsoft.UI.Xaml.Controls.Grid Rhythm(IReadOnlyList<DailyPoint> daily, int range, Action<int> changed)
     {
         // Each chart's values in the unit of its own tallest column, so its ticks are round.
         static List<DayPoint> In(ByteScale s, IEnumerable<DayPoint> days) => [.. days.Select(d => d with { Value = d.Value is { } v ? s.Of(v) : null })];
         var all = daily.Select(d => new DayPoint(d.Date, d.Total)).ToList();
-        var week = all.TakeLast(range == Scope.AllDays ? all.Count : Math.Min(range, all.Count)).ToList();
-        var weekScale = ByteScale.For(Charts.WeekdayAverages(week).Columns.Max(c => c.Average ?? 0));
         var yearScale = ByteScale.For(Charts.MonthAverages(all).Columns.Max(c => c.Average ?? 0));
 
-        var weekday = Ui.Panel("By day of week", "Average day", RangeBox(range, changed, "By day of week range"),
-            WeekdayChart.Create(In(weekScale, week), weekScale.Bytes, weekScale.Tick), rise: false);
+        var weekday = OnyxRedrawable.Of((redraw, rise) =>
+        {
+            var week = all.TakeLast(range == Scope.AllDays ? all.Count : Math.Min(range, all.Count)).ToList();
+            var weekScale = ByteScale.For(Charts.WeekdayAverages(week).Columns.Max(c => c.Average ?? 0));
+            return Ui.Panel("By day of week", "Average day", RangeBox(range, d =>
+            {
+                range = d;
+                changed(d);
+                redraw();
+            }, "By day of week range"), WeekdayChart.Create(In(weekScale, week), weekScale.Bytes, weekScale.Tick), rise);
+        });
         var year = Charts.MonthAverages(all);
         var busiest = year.Enough && year.Busiest is { } b ? Callout("Busiest month", b.Title[..b.Title.IndexOf(' ')], Format.Bytes(b.Average!.Value)) : null;
         var month = Ui.Panel("By month", "Average day, last 12 months", busiest,
             MonthChart.Create(In(yearScale, all), yearScale.Bytes, yearScale.Tick), rise: false);
-        Ui.Rise(weekday);
         Ui.Rise(month, 60);
 
         var grid = new Microsoft.UI.Xaml.Controls.Grid { ColumnSpacing = 18.4 };
@@ -282,6 +296,15 @@ public static class Parts
         row.Children.Add(icon);
         row.Children.Add(box);
         return row;
+    }
+
+    /// <summary>The Download / Upload legend, centred under its plot.</summary>
+    public static FrameworkElement DownUpLegend(Windows.UI.Color down, Windows.UI.Color up)
+    {
+        var legend = new WrapPanel { HorizontalSpacing = 18, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 0) };
+        foreach (var (color, label) in new[] { (down, "Download"), (up, "Upload") })
+            legend.Children.Add(Ui.NameRow(Ui.Swatch(color), Ui.Text(label, TextStyle.Small, 400, OnyxTheme.TextDimBrush), 7));
+        return legend;
     }
 
     /// <summary>The kind of link as a Segoe Fluent mark: what the colour squares used to stand in for.</summary>

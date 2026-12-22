@@ -96,26 +96,26 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         page.Children.Add(HourPanel(_timeline!.Hourly, phone is null ? "Local time, summed over all history" : "Local time on the phone, in Android's two-hour buckets"));
 
         // ---- By day of week, by month ----
-        page.Children.Add(Parts.Rhythm(data.Daily, _rhythmRange, d =>
-        {
-            _rhythmRange = d;
-            ctx.Redraw();
-        }));
+        page.Children.Add(Parts.Rhythm(data.Daily, _rhythmRange, d => _rhythmRange = d));
 
         // ---- Daily by app ----
         // Every range arrives ready-made (each ranks its own top apps), so the
-        // menu only picks one.
+        // menu only picks one, and only this card redraws.
         var timeline = _timeline!;
-        var stack = timeline.Ranges.GetValueOrDefault(_range) ?? timeline.Ranges.Values.First();
-        var body = new StackPanel();
-        body.Children.Add(AppStack.Chart(stack, state.Colors));
-        body.Children.Add(AppIconView.Legend(stack.Series, state.Colors, state.Icons));
-        var range = Parts.RangeBox(_range, d =>
+        page.Children.Add(OnyxRedrawable.Of((redraw, rise) =>
         {
-            _range = d;
-            ctx.Redraw();
-        }, "Daily by app range");
-        page.Children.Add(Ui.Panel("Daily by app", $"Top {stack.Series.Count(s => s != "Other")} apps stacked; everything else grouped as Other", range, body));
+            var stack = timeline.Ranges.GetValueOrDefault(_range) ?? timeline.Ranges.Values.First();
+            var body = new StackPanel();
+            body.Children.Add(AppStack.Chart(stack, state.Colors));
+            body.Children.Add(AppIconView.Legend(stack.Series, state.Colors, state.Icons,
+                name => timeline.Pages.TryGetValue(name, out var key) ? () => ctx.Navigate(new Route(PageKind.App, key)) : null));
+            var range = Parts.RangeBox(_range, d =>
+            {
+                _range = d;
+                redraw();
+            }, "Daily by app range");
+            return Ui.Panel("Daily by app", $"Top {stack.Series.Count(s => s != "Other")} apps stacked; everything else grouped as Other", range, body, rise);
+        }));
 
         // ---- The split app ----
         var splitTotal = data.SplitFocus + data.SplitOther;
@@ -155,10 +155,10 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         {
             var cell = new StackPanel();
             var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            head.Children.Add(new FontIcon { Glyph = Parts.LinkGlyph(kind), FontSize = 16, Foreground = kind == LinkKind.Mobile ? AppTheme.WiredBrush : value, VerticalAlignment = VerticalAlignment.Center });
+            head.Children.Add(new FontIcon { Glyph = Parts.LinkGlyph(kind), FontSize = 16, Foreground = bytes == 0 ? OnyxTheme.TextFaintBrush : kind == LinkKind.Mobile ? AppTheme.WiredBrush : value, VerticalAlignment = VerticalAlignment.Center });
             head.Children.Add(Ui.Text(label, TextStyle.Small, 400, OnyxTheme.TextDimBrush));
             cell.Children.Add(head);
-            var figure = Ui.Text(Format.Bytes(bytes), TextStyle.Stat, 650, value, -0.035, numeric: true);
+            var figure = Ui.Text(Format.Bytes(bytes), TextStyle.Stat, 650, bytes == 0 ? OnyxTheme.TextFaintBrush : value, -0.035, numeric: true);
             figure.Margin = new Thickness(0, 5, 0, 0);
             cell.Children.Add(figure);
             cell.Children.Add(Ui.Text($"{Format.Percent(Pct(bytes))} of all traffic", TextStyle.Small, 400, OnyxTheme.TextDimBrush));
@@ -217,15 +217,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         var callout = busiest is null ? null : Parts.Callout("Busiest hour", Format.Hour(busiest.Hour), Format.Bytes(busiest.Total));
         var body = new StackPanel();
         body.Children.Add(DownUpBarChart.Hourly(hours));
-        var legend = new WrapPanel { HorizontalSpacing = 18, Margin = new Thickness(0, 14, 0, 0) };
-        foreach (var (color, label) in new[] { (AppTheme.Down, "Download"), (AppTheme.Up, "Upload") })
-        {
-            var item = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
-            item.Children.Add(Ui.Swatch(color));
-            item.Children.Add(Ui.Text(label, TextStyle.Small, 400, OnyxTheme.TextDimBrush));
-            legend.Children.Add(item);
-        }
-        body.Children.Add(legend);
+        body.Children.Add(Parts.DownUpLegend(AppTheme.Down, AppTheme.Up));
         return Ui.Panel("Hour of day", sub, callout, body);
     }
 
@@ -318,14 +310,16 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         double Pct(long b) => networks.Total > 0 ? (double)b / networks.Total * 100 : 0;
 
         var body = new StackPanel();
+        // A kind that carried nothing keeps its place, faint, so the figures that did stand out.
+        (Brush Fill, Brush Value) Ink((LinkKind Kind, long Total) k) => k.Total == 0 ? (OnyxTheme.TextFaintBrush, OnyxTheme.TextFaintBrush) : LinkBrushes(k.Kind);
         var grid = Parts.Grid(Math.Min(4, kinds.Count) switch { 4 => 215, 3 => 260, _ => 340 }, kinds.Select(k =>
         {
             var cell = new StackPanel();
             var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            head.Children.Add(new FontIcon { Glyph = Parts.LinkGlyph(k.Kind), FontSize = 16, Foreground = LinkBrushes(k.Kind).Fill, VerticalAlignment = VerticalAlignment.Center });
+            head.Children.Add(new FontIcon { Glyph = Parts.LinkGlyph(k.Kind), FontSize = 16, Foreground = Ink(k).Fill, VerticalAlignment = VerticalAlignment.Center });
             head.Children.Add(Ui.Text(LinkLabel[k.Kind], TextStyle.Small, 400, OnyxTheme.TextDimBrush));
             cell.Children.Add(head);
-            var value = Ui.Text(Format.Bytes(k.Total), TextStyle.Stat, 650, LinkBrushes(k.Kind).Value, -0.035, numeric: true);
+            var value = Ui.Text(Format.Bytes(k.Total), TextStyle.Stat, 650, Ink(k).Value, -0.035, numeric: true);
             value.Margin = new Thickness(0, 5, 0, 0);
             cell.Children.Add(value);
             cell.Children.Add(Ui.Text($"{Format.Percent(Pct(k.Total))} of all traffic", TextStyle.Small, 400, OnyxTheme.TextDimBrush));

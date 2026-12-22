@@ -60,15 +60,24 @@ public static class AppIconView
     }
 
     /// <summary>A centred legend of names with their marks, as under the web's charts.</summary>
-    public static FrameworkElement Legend(IEnumerable<string> names, IReadOnlyDictionary<string, string> colors, IReadOnlyDictionary<string, AppIcon> icons)
+    public static FrameworkElement Legend(IEnumerable<string> names, IReadOnlyDictionary<string, string> colors, IReadOnlyDictionary<string, AppIcon> icons, Func<string, Action?>? open = null)
     {
         var wrap = new WrapPanel { HorizontalSpacing = 18, VerticalSpacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 16, 0, 0) };
         foreach (var name in names)
         {
             wrap.Children.Add(Ui.NameRow(name == "Other" ? SwatchOnly(OnyxTheme.SeriesOtherColor, 15) : Create(name, colors, icons, 15),
-                Ui.Text(name, TextStyle.Small, 400, OnyxTheme.TextDimBrush), 7));
+                Entry(name), 7));
         }
         return wrap;
+
+        // A name whose app has a page is a link to it.
+        FrameworkElement Entry(string name)
+        {
+            if (open?.Invoke(name) is not { } go) return Ui.Text(name, TextStyle.Small, 400, OnyxTheme.TextDimBrush);
+            var link = Ui.Link(name, go);
+            Ui.SetTip(link, $"{name} - open detail");
+            return link;
+        }
     }
 
     /// <summary>A legend entry's swatch alone (Download, Upload, Other).</summary>

@@ -397,7 +397,11 @@ public sealed partial class UsageQueries(string databasePath, string? splitApp =
         var resolve = Resolver(db);
         var rows = Rows(db, "SELECT local_date, app_identity, app_kind, SUM(bytes_sent + bytes_received) FROM usage_records WHERE is_aggregate = 0 GROUP BY local_date, app_identity, app_kind",
                 r => (D: r.GetString(0), I: r.GetString(1), K: r.GetString(2), B: L(r, 3)))
-            .Select(x => (x.D, Name: resolve(x.I, x.K).DisplayName, x.B))
+            .Select(x =>
+            {
+                var n = resolve(x.I, x.K);
+                return (x.D, Key: n.App.GroupKey, Name: n.DisplayName, x.B);
+            })
             .ToList();
         var span = LaptopSpan(db);
         var known = CollectedDays(db);
@@ -407,7 +411,7 @@ public sealed partial class UsageQueries(string databasePath, string? splitApp =
             var from = ScopeFrom(db, new Scope(days));
             var totalByApp = new Dictionary<string, long>();
             var perDay = new SortedDictionary<string, Dictionary<string, long>>(StringComparer.Ordinal);
-            foreach (var (d, name, b) in rows)
+            foreach (var (d, _, name, b) in rows)
             {
                 if (string.CompareOrdinal(d, from) < 0) continue;
                 totalByApp[name] = totalByApp.GetValueOrDefault(name) + b;
@@ -441,7 +445,7 @@ public sealed partial class UsageQueries(string databasePath, string? splitApp =
         var ranges = Scope.Ranges.ToDictionary(d => d, Build);
         var hourly = Days.FillHours(Rows(db, "SELECT local_hour, SUM(bytes_sent), SUM(bytes_received) FROM usage_records WHERE is_aggregate = 1 GROUP BY local_hour ORDER BY local_hour",
             r => new HourPoint((int)L(r, 0), L(r, 1), L(r, 2))));
-        return new TimelineData(ranges, hourly);
+        return new TimelineData(ranges, hourly, TimelineData.PagesOf(rows, EarnsDetailPage));
     });
 
     // ---- Sync status ---------------------------------------------------------------------

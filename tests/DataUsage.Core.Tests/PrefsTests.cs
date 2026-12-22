@@ -91,5 +91,15 @@ public sealed class PrefsTests
         // The newest day held only Brave; the seven-day range still reaches
         // the day before, where Edge is the largest.
         Assert.Equal("Microsoft Edge", timeline.Ranges[7].Series[0]);
+        // The legend links to exactly the apps By App does.
+        Assert.Equal(q.ByApp(Scope.All).Apps.Where(a => a.Detailed).ToDictionary(a => a.Name, a => a.Key), timeline.Pages);
+    }
+
+    [Fact]
+    public void TheLegendLinksOnlyAppsWithAPageAndTheLargerOfASharedName()
+    {
+        var rows = new[] { ("2026-11-01", "a", "Chat", 5L), ("2026-11-01", "b", "Chat", 60L), ("2026-11-02", "b", "Chat", 60L), ("2026-11-01", "c", "Setup", 1L) };
+        Assert.Equal(new Dictionary<string, string> { ["Chat"] = "b" }, TimelineData.PagesOf(rows, (total, _) => total >= 5));
+        Assert.Empty(TimelineData.PagesOf(rows, (_, days) => days > 2));
     }
 }

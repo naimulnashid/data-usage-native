@@ -347,7 +347,7 @@ public static class AppActions
     /// (store, service): it said how Windows records the app, not anything
     /// about its use.
     /// </summary>
-    public static Grid NameCell(PageContext ctx, string key, string name, string baseName, bool detailed,
+    public static (Grid Cell, Action<bool> Hover) NameCell(PageContext ctx, string key, string name, string baseName, bool detailed,
         bool hidden = false, IReadOnlyList<(string Key, string Name)>? candidates = null)
     {
         var state = ctx.State;
@@ -368,12 +368,11 @@ public static class AppActions
         var cell = Ui.NameRow(AppIconView.Create(name, state.Colors, state.Icons, 18), label, 9.6,
             hidden ? Ui.Badge("hidden", padding: new Thickness(7, 1.5, 7, 2)) : null, menu);
         cell.Background = OnyxTheme.TransparentBrush;
-        cell.PointerEntered += (_, _) => menu.Opacity = 1;
-        cell.PointerExited += (_, _) =>
-        {
-            if (menu.FocusState == FocusState.Unfocused) menu.Opacity = 0;
-        };
         AcceptLogoDrop(ctx, cell, name);
-        return cell;
+        return (cell, on =>
+        {
+            if (on) menu.Opacity = 1;
+            else if (menu.FocusState == FocusState.Unfocused) menu.Opacity = 0;
+        });
     }
 }
