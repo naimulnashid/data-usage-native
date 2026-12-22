@@ -237,6 +237,15 @@ public sealed partial class MainWindow : Window
         main.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         Grid.SetColumn(main, 1);
         shell.Children.Add(main);
+        // The shell's own width, so page zoom counts as a narrower window.
+        shell.SizeChanged += (_, e) =>
+        {
+            var narrow = e.NewSize.Width < SidebarNeeds;
+            if (narrow == _narrow) return;
+            _narrow = narrow;
+            _openWhileNarrow = false;
+            UpdateSidebar();
+        };
         // Everything below the title bar zooms, as a browser zooms the page and
         // not its own chrome. See Controls/ZoomBox.
         _zoomBox = new ZoomBox(shell) { Zoom = Zoom.Level };
@@ -433,6 +442,14 @@ public sealed partial class MainWindow : Window
 
     /* ------------------------------------------------------------ Sidebar */
 
+    /// <summary>Below this width the open sidebar leaves the page too little room, so it folds to its rail.</summary>
+    private const double SidebarNeeds = 1000;
+
+    private bool _narrow;
+    private bool _openWhileNarrow;
+
+    private bool SidebarFolded => _narrow ? !_openWhileNarrow : _settings.SidebarCollapsed;
+
     private Border BuildSidebar()
     {
         var stack = new StackPanel { Padding = new Thickness(10, 14, 10, 10) };
@@ -453,8 +470,13 @@ public sealed partial class MainWindow : Window
         OnyxCursor.Hand(burger);
         burger.Click += (_, _) =>
         {
-            _settings.SidebarCollapsed = !_settings.SidebarCollapsed;
-            _settings.Save();
+            // In a narrow window the rail opens for now; the remembered choice is a wide window's.
+            if (_narrow) _openWhileNarrow = !_openWhileNarrow;
+            else
+            {
+                _settings.SidebarCollapsed = !_settings.SidebarCollapsed;
+                _settings.Save();
+            }
             UpdateSidebar();
         };
         stack.Children.Add(burger);
@@ -479,7 +501,7 @@ public sealed partial class MainWindow : Window
     {
         var phones = _state.Phones;
         _sidebar.Visibility = phones.Count > 0 && _state.DataDir is not null ? Visibility.Visible : Visibility.Collapsed;
-        var collapsed = _settings.SidebarCollapsed;
+        var collapsed = SidebarFolded;
         _sidebar.Width = collapsed ? 62 : 232;
         ToolTipService.SetToolTip(_sidebarBurger, collapsed ? "Expand sidebar" : "Collapse sidebar");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_sidebarBurger, collapsed ? "Expand sidebar" : "Collapse sidebar");
@@ -493,7 +515,7 @@ public sealed partial class MainWindow : Window
     {
         var active = phoneId == _state.Phone?.Id;
         var (accent, bright) = AppTheme.AccentOf(phoneId is not null);
-        var collapsed = _settings.SidebarCollapsed;
+        var collapsed = SidebarFolded;
         Brush ink = active ? new SolidColorBrush(bright) : OnyxTheme.TextDimBrush;
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 11 };
         row.Children.Add(new FontIcon { Glyph = glyph, FontSize = 19, Foreground = ink, VerticalAlignment = VerticalAlignment.Center });
@@ -585,6 +607,25 @@ public sealed partial class MainWindow : Window
         right.Children.Add(SettingsButton());
         Grid.SetColumn(right, 1);
         grid.Children.Add(right);
+
+        // Two rows when one is too narrow, the right group still at the right:
+        // decided by what the bar holds, not by a width (rulebook: ui,
+        // "Navigation" 7). Without it Sync now was cut off in a narrow window.
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        void Fit()
+        {
+            if (grid.ActualWidth <= 0) return;
+            static double Natural(StackPanel group) => group.Children.Sum(c => c.DesiredSize.Width);
+            var needs = Natural(nav) + nav.Spacing * (nav.Children.Count - 1) + grid.ColumnSpacing + Natural(right) + right.Spacing * (right.Children.Count - 1);
+            var two = needs > grid.ActualWidth;
+            Grid.SetRow(right, two ? 1 : 0);
+            Grid.SetColumn(right, two ? 0 : 1);
+            Grid.SetColumnSpan(right, two ? 2 : 1);
+            grid.RowSpacing = two ? 8 : 0;
+        }
+        grid.SizeChanged += (_, _) => Fit();
+        _sync.SizeChanged += (_, _) => Fit();
 
         return new Border
         {

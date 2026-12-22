@@ -84,7 +84,7 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
     {
         UIElement? aside = null;
 
-        var table = new DataTable([new("Sent"), new("Status", Left: true), new("Buckets sent"), new("New"), new("Updated")]) { MinWidth = 760, RowPadding = 11 };
+        var table = new DataTable([new("Sent"), new("Status", Left: true), new("Buckets sent"), new("New"), new("Updated", Optional: true)]) { RowPadding = 11 };
         foreach (var u in data.Uploads)
         {
             var when = new StackPanel();

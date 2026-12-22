@@ -122,7 +122,7 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
         if (app.Networks.Count > 0)
         {
             var max = app.Networks.Max(n => n.Bytes);
-            var table = new DataTable([new("Network"), new("Total"), new("Share", Width: 380, Left: true)]) { RowPadding = 11 };
+            var table = new DataTable([new("Network"), new("Total"), new("Share", Width: 380, Left: true, Optional: true)]) { RowPadding = 11 };
             foreach (var n in app.Networks)
             {
                 var bar = Ui.ShareBar((double)n.Bytes / Math.Max(1, max), n.Label.EndsWith(", unnamed") || n.Label == "Unknown network" ? OnyxTheme.TextFaintBrush : OnyxTheme.AccentBrush);
@@ -139,8 +139,8 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
         {
             var max = app.Members.Max(m => m.Bytes);
             var userMerged = app.Members.Any(m => m.MergedFrom is not null);
-            List<Controls.Column> columns = [new(phone ? "App" : "Program"), new("Active days"), new("Total"), new($"Share of {app.Name}", Width: 280, Left: true)];
-            if (userMerged) columns.Add(new("", Width: 54));
+            List<Controls.Column> columns = [new(phone ? "App" : "Program"), new("Active days"), new("Total"), new($"Share of {app.Name}", Width: 280, Left: true, Optional: true)];
+            if (userMerged) columns.Add(new("", Width: 60));
             var table = new DataTable(columns) { RowPadding = 11 };
             foreach (var m in app.Members)
             {

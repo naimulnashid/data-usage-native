@@ -65,10 +65,8 @@ public static class AppIconView
         var wrap = new WrapPanel { HorizontalSpacing = 18, VerticalSpacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 16, 0, 0) };
         foreach (var name in names)
         {
-            var item = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
-            item.Children.Add(name == "Other" ? SwatchOnly(OnyxTheme.SeriesOtherColor, 15) : Create(name, colors, icons, 15));
-            item.Children.Add(Ui.Text(name, TextStyle.Small, 400, OnyxTheme.TextDimBrush));
-            wrap.Children.Add(item);
+            wrap.Children.Add(Ui.NameRow(name == "Other" ? SwatchOnly(OnyxTheme.SeriesOtherColor, 15) : Create(name, colors, icons, 15),
+                Ui.Text(name, TextStyle.Small, 400, OnyxTheme.TextDimBrush), 7));
         }
         return wrap;
     }

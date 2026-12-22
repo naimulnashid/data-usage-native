@@ -23,9 +23,9 @@ public static class Parts
         head.Children.Add(Ui.NameRow(titleExtra, h1, 14, titleAfter));
         if (sub is not null)
         {
-            var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 11, Margin = new Thickness(0, 6, 0, 0) };
-            line.Children.Add(Ui.Text(sub, TextStyle.Small, 400, OnyxTheme.TextDimBrush, wrap: true));
-            if (after is not null) line.Children.Add(after);
+            // The line wraps when it runs out of room, so nothing in it is lost.
+            var line = Ui.NameRow(null, Ui.Text(sub, TextStyle.Small, 400, OnyxTheme.TextDimBrush, wrap: true), 11, after);
+            line.Margin = new Thickness(0, 6, 0, 0);
             if (aside is null)
             {
                 head.Children.Add(line);
@@ -257,7 +257,8 @@ public static class Parts
         grid.Children.Add(weekday);
         Microsoft.UI.Xaml.Controls.Grid.SetColumn(month, 1);
         grid.Children.Add(month);
-        return grid;
+        // The panels carry their own bottom margin, so stacked they need no gap.
+        return Ui.StackWhenNarrow(grid, weekday, month, 680, 0);
     }
 
     /// <summary>

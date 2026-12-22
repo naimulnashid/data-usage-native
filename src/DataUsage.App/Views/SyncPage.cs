@@ -99,8 +99,8 @@ public sealed class SyncPage(PageContext ctx) : IPage
         UIElement? aside = null;
 
         var table = new DataTable([
-            new("Started"), new("Status", Left: true), new("Read"), new("New"), new("Duplicate"), new("Took"), new("Backup", Left: true),
-        ]) { MinWidth = 760, RowPadding = 11 };
+            new("Started"), new("Status", Left: true), new("Read"), new("New"), new("Duplicate", Optional: true), new("Took", Optional: true), new("Backup", Left: true),
+        ]) { RowPadding = 11 };
         foreach (var r in data.Runs)
         {
             var status = Ui.Badge(r.Status, r.Status == "success" ? Ui.BadgeKind.Ok : r.Status == "failed" ? Ui.BadgeKind.Bad : Ui.BadgeKind.Plain);
@@ -154,7 +154,7 @@ public sealed class SyncPage(PageContext ctx) : IPage
     /// <summary>The two scheduled tasks as Windows reports them - the part the web page could not see.</summary>
     private Border TasksPanel()
     {
-        var table = new DataTable([new("Task"), new("Runs as", Left: true), new("Last run"), new("Result"), new("Next run")]) { MinWidth = 760, RowPadding = 11 };
+        var table = new DataTable([new("Task"), new("Runs as", Left: true, Optional: true), new("Last run"), new("Result"), new("Next run", Optional: true)]) { RowPadding = 11 };
         void Row(string name, string runsAs, TaskInfo? info)
         {
             if (info is not { Exists: true })

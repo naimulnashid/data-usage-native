@@ -390,7 +390,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         }
         Grid.SetColumn(table, 1);
         split.Children.Add(table);
-        block.Children.Add(split);
+        block.Children.Add(Ui.StackWhenNarrow(split, donut, table, 620, 20));
 
         // Windows' own page is scoped to one network profile, so an
         // all-networks total legitimately reads higher. Said here, beside the

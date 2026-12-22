@@ -289,7 +289,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
 
     private UIElement Table(List<AppRow> rows, IReadOnlyList<(string Key, string Name)> candidates)
     {
-        Controls.Column Sortable(string header, string key, bool left = false, double? width = null) =>
+        Controls.Column Sortable(string header, string key, bool left = false, double? width = null, bool optional = false) =>
             new(header, Width: width, Left: left, OnSort: () =>
             {
                 if (_sort == key) _asc = !_asc;
@@ -299,15 +299,15 @@ public sealed class AppsPage(PageContext ctx) : IPage
                     _asc = key == "name";
                 }
                 _refreshList?.Invoke();
-            }, SortMark: _sort == key ? (_asc ? "↑" : "↓") : null);
+            }, SortMark: _sort == key ? (_asc ? "↑" : "↓") : null, Optional: optional);
 
         var table = new DataTable([
             Sortable("App", "name", left: true),
             Sortable("Sent", "sent"),
             Sortable("Received", "received"),
             Sortable("Total", "total"),
-            Sortable("Records", "rows"),
-        ]) { MinWidth = 760, RowPadding = 12 };
+            Sortable("Records", "rows", optional: true),
+        ]) { RowPadding = 12 };
 
         foreach (var a in rows)
         {

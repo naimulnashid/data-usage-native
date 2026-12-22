@@ -402,6 +402,28 @@ public static class Ui
         return row;
     }
 
+    /// <summary>
+    /// Two parts side by side in <paramref name="row"/>'s two columns, the
+    /// second under the first where the row is narrower than
+    /// <paramref name="needs"/>. Decided by the room the row has, not the
+    /// window's width: the sidebar and page zoom both take from it.
+    /// </summary>
+    public static Grid StackWhenNarrow(Grid row, FrameworkElement first, FrameworkElement second, double needs, double gap)
+    {
+        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        row.SizeChanged += (_, e) =>
+        {
+            var under = e.NewSize.Width < needs;
+            Grid.SetColumnSpan(first, under ? 2 : 1);
+            Grid.SetRow(second, under ? 1 : 0);
+            Grid.SetColumn(second, under ? 0 : 1);
+            Grid.SetColumnSpan(second, under ? 2 : 1);
+            row.RowSpacing = under ? gap : 0;
+        };
+        return row;
+    }
+
     /* ------------------------------------------------------------ Buttons */
 
     /// <summary>The outlined button. <paramref name="primary"/> is the accent one (Refresh).</summary>
