@@ -120,13 +120,14 @@ public static class ChartKit
         return top;
     }
 
-    /// <summary>Labels under a category axis. With <paramref name="every"/> false they are thinned so none overlap, the last kept.</summary>
+    /// <summary>Labels under a category axis. With <paramref name="every"/> all are shown while they fit, then every second or third; without it they are thinned so none overlap, the last kept.</summary>
     public static void CategoryLabels(Canvas canvas, IReadOnlyList<string> labels, IReadOnlyList<double> centres, double y, double left, double right, bool every = false)
     {
         var widths = labels.Select(l => MeasureText(l)).ToList();
+        var step = every ? ChartScale.LabelStep(centres, widths, 6) : 1;
         var keep = every ? null : ChartScale.ThinLabels(centres, widths, 28, left, right);
         for (var i = 0; i < labels.Count; i++)
-            if (keep is null || keep.Contains(i)) Label(canvas, labels[i], every ? centres[i] : ChartScale.ClampCentre(centres[i], widths[i], left, right), y, 0);
+            if (keep is null ? i % step == 0 : keep.Contains(i)) Label(canvas, labels[i], every ? centres[i] : ChartScale.ClampCentre(centres[i], widths[i], left, right), y, 0);
     }
 
     /// <summary>d3's curveMonotoneX: a smooth line that never overshoots the data, as the web's "monotone" curves.</summary>
