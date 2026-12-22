@@ -46,9 +46,12 @@ public interface IPage
     /// </summary>
     void Placeholder();
 
-    /// <summary>Where the page's "←" link and the Backspace key go; null for a top-level page.</summary>
+    /// <summary>Where the page's "←" link, Backspace and Alt+Left go; null for a top-level page.</summary>
     Route? Back => null;
 
     /// <summary>Puts the keyboard in the page's search box (`/` and Ctrl+F); false when the page has none.</summary>
     bool FocusSearch() => false;
+
+    /// <summary>The page's search box, so a click outside it can take the keyboard away; null when it has none.</summary>
+    UIElement? Search => null;
 }

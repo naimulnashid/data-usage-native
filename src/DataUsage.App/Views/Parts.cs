@@ -14,16 +14,13 @@ public static class Parts
 {
     /// <summary>The page's h1 and the line under it.</summary>
     /// <param name="aside">The right end of the sub line: an overview's span of history held.</param>
-    public static StackPanel PageHead(string title, string? sub, UIElement? before = null, UIElement? after = null, UIElement? titleExtra = null, string? aside = null)
+    public static StackPanel PageHead(string title, string? sub, UIElement? before = null, UIElement? after = null, UIElement? titleExtra = null, string? aside = null, UIElement? titleAfter = null)
     {
         var head = new StackPanel { Margin = new Thickness(0, 0, 0, 35) };
         if (before is not null) head.Children.Add(before);
-        var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14 };
-        if (titleExtra is not null) titleRow.Children.Add(titleExtra);
         var h1 = Ui.Text(title, TextStyle.H1, 600, spacing: -0.02);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(h1, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        titleRow.Children.Add(h1);
-        head.Children.Add(titleRow);
+        head.Children.Add(Ui.NameRow(titleExtra, h1, 14, titleAfter));
         if (sub is not null)
         {
             var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 11, Margin = new Thickness(0, 6, 0, 0) };
@@ -278,6 +275,7 @@ public static class Parts
             if (box.SelectedIndex >= 0 && Scope.Ranges[box.SelectedIndex] != days) changed(Scope.Ranges[box.SelectedIndex]);
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, label);
+        OnyxCursor.Hand(box);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Top };
         var icon = new FontIcon { Glyph = "\uE787", FontSize = 14, Foreground = OnyxTheme.TextDimBrush, VerticalAlignment = VerticalAlignment.Center };
         row.Children.Add(icon);

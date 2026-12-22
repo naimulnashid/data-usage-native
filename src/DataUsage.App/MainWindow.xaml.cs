@@ -53,6 +53,9 @@ public sealed partial class MainWindow : Window
     private IPage? _page;
     private int _buildToken;
     private bool _syncing;
+    private Action? _themeShown;
+    // Takes the keyboard from a search box on a click elsewhere (AddKeys).
+    private readonly Border _focusSink = new() { Width = 0, Height = 0, IsTabStop = false };
 
     public MainWindow(AppState state, UiSettings settings, Action exit)
     {
@@ -128,6 +131,7 @@ public sealed partial class MainWindow : Window
         Root.RequestedTheme = OnyxTheme.IsLight ? ElementTheme.Light : ElementTheme.Dark;
         MenuTheme.Apply(OnyxTheme.IsLight);
         PaintCaptionButtons();
+        _themeShown?.Invoke();
         UpdateChrome();
         // A device switch rebuilds the page itself, once its data is read.
         if (!_switchingDevice) Rebuild(keepScroll: true);
@@ -287,6 +291,47 @@ public sealed partial class MainWindow : Window
             e.Handled = true;
             Navigate(back);
         };
+        // Alt+Left too, Windows' own back key (rulebook: ui, "Keyboard"). An
+        // accelerator: Alt combinations arrive as system keys, not KeyDown.
+        var altLeft = new KeyboardAccelerator { Key = Windows.System.VirtualKey.Left, Modifiers = Windows.System.VirtualKeyModifiers.Menu };
+        altLeft.Invoked += (_, e) =>
+        {
+            if (_page?.Back is not { } back) return;
+            e.Handled = true;
+            Navigate(back);
+        };
+        Root.KeyboardAccelerators.Add(altLeft);
+
+        // Alt+1 to Alt+9: the sidebar's devices, top to bottom - this PC, then
+        // the phones. Read when pressed: a first upload can add a phone.
+        for (var i = 0; i < 9; i++)
+        {
+            var at = i;
+            var key = new KeyboardAccelerator { Key = Windows.System.VirtualKey.Number1 + i, Modifiers = Windows.System.VirtualKeyModifiers.Menu };
+            key.Invoked += (sender, e) =>
+            {
+                var phones = _state.Phones;
+                if (phones.Count == 0 || at > phones.Count) return;
+                e.Handled = true;
+                var id = at == 0 ? null : phones[at - 1].Id;
+                if (id != _state.Phone?.Id) _ = ShowDeviceAsync(id);
+            };
+            Root.KeyboardAccelerators.Add(key);
+        }
+
+        // A search box lets go on a click outside it (rulebook: ui, "Controls"),
+        // so "/" and Backspace work again. A click on a control moves focus
+        // there by itself; this covers text, cards and empty page.
+        Root.Children.Add(_focusSink);
+        _focusSink.LostFocus += (_, _) => _focusSink.IsTabStop = false;
+        Root.AddHandler(UIElement.PointerPressedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, e) =>
+        {
+            if (_page?.Search is not { } search || !ReferenceEquals(FocusManager.GetFocusedElement(Root.XamlRoot), search)) return;
+            for (var d = e.OriginalSource as DependencyObject; d is not null; d = VisualTreeHelper.GetParent(d))
+                if (ReferenceEquals(d, search)) return;
+            _focusSink.IsTabStop = true;
+            _focusSink.Focus(FocusState.Pointer);
+        }), handledEventsToo: true);
 
         // "/" and Ctrl+F go to the page's search box, where it has one (By App).
         // "/" by the character, not the key, so it works on any layout, and
@@ -390,6 +435,7 @@ public sealed partial class MainWindow : Window
         };
         burger.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
         burger.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.BorderStrongBrush;
+        OnyxCursor.Hand(burger);
         burger.Click += (_, _) =>
         {
             _settings.SidebarCollapsed = !_settings.SidebarCollapsed;
@@ -460,6 +506,7 @@ public sealed partial class MainWindow : Window
         if (!active) button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
         Ui.SetTip(button, $"{label} - {platform}");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"{label}, {platform}");
+        OnyxCursor.Hand(button);
         button.Click += async (_, _) => await ShowDeviceAsync(phoneId);
         return button;
     }
@@ -507,6 +554,7 @@ public sealed partial class MainWindow : Window
             tab.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
             tab.Resources["ButtonBackgroundPressed"] = OnyxTheme.SurfaceHoverBrush;
             var target = kind;
+            OnyxCursor.Hand(tab);
             tab.Click += (_, _) => Navigate(new Route(target));
             _tabs[kind] = tab;
             nav.Children.Add(tab);
@@ -514,7 +562,11 @@ public sealed partial class MainWindow : Window
         grid.Children.Add(nav);
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        // Right to left, as the rulebook orders a top bar (ui, "Top bar order"):
+        // settings, the theme toggle, a thin divider, the primary action.
         right.Children.Add(_sync);
+        right.Children.Add(new Border { Width = 1, Height = 22, Margin = new Thickness(4, 0, 4, 0), Background = OnyxTheme.BorderStrongBrush, VerticalAlignment = VerticalAlignment.Center });
+        right.Children.Add(ThemeButton());
         right.Children.Add(SettingsButton());
         Grid.SetColumn(right, 1);
         grid.Children.Add(right);
@@ -553,6 +605,7 @@ public sealed partial class MainWindow : Window
         button.PointerExited += (_, _) => { if (!_syncing) SyncInk(OnyxTheme.TextDimBrush); };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, "Sync now: collect from Windows' usage database immediately");
         ToolTipService.SetToolTip(button, Ui.TipContent("Collect now instead of waiting for the hourly task. Takes about half a minute: Windows' usage database is copied, recovered and read."));
+        OnyxCursor.Hand(button);
         button.Click += async (_, _) => await SyncNowAsync();
         return button;
     }
@@ -699,11 +752,34 @@ public sealed partial class MainWindow : Window
         _zoomTimer.Start();
     }
 
-    private Button SettingsButton()
+    /// <summary>
+    /// Dark or light in one click, no menu (rulebook: ui, "Top bar order");
+    /// following Windows is in Settings, Theme.
+    /// </summary>
+    private Button ThemeButton()
+    {
+        var icon = new FontIcon { FontSize = 15, Foreground = OnyxTheme.TextDimBrush };
+        var button = RoundButton(icon);
+        void Show()
+        {
+            // The theme a click switches TO: a sun on dark, a moon on light.
+            icon.Glyph = OnyxTheme.IsLight ? "\uE708" : "\uE706";
+            var name = OnyxTheme.IsLight ? "Switch to dark theme" : "Switch to light theme";
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, name);
+            ToolTipService.SetToolTip(button, name);
+        }
+        Show();
+        _themeShown = Show;
+        button.Click += (_, _) => SetTheme(OnyxTheme.IsLight ? "dark" : "light");
+        return button;
+    }
+
+    /// <summary>The top bar's round icon button.</summary>
+    private static Button RoundButton(FontIcon icon)
     {
         var button = new Button
         {
-            Content = new FontIcon { Glyph = "", FontSize = 15, Foreground = OnyxTheme.TextDimBrush },
+            Content = icon,
             Width = 34,
             Height = 34,
             Padding = new Thickness(0),
@@ -714,6 +790,12 @@ public sealed partial class MainWindow : Window
         };
         button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
         button.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.TextFaintBrush;
+        return OnyxCursor.Hand(button);
+    }
+
+    private Button SettingsButton()
+    {
+        var button = RoundButton(new FontIcon { Glyph = "", FontSize = 15, Foreground = OnyxTheme.TextDimBrush });
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, "Settings");
         ToolTipService.SetToolTip(button, "Settings");
         var flyout = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };
@@ -723,7 +805,7 @@ public sealed partial class MainWindow : Window
         flyout.Items.Add(device);
         flyout.Items.Add(new MenuFlyoutSeparator());
 
-        var login = new ToggleMenuFlyoutItem { Text = "Start at login" };
+        var login = new ToggleMenuFlyoutItem { Text = "Start at login", Icon = new FontIcon { Glyph = "\uE77B" } };
         login.Click += (_, _) =>
         {
             try { StartupRegistration.Set(login.IsChecked); }
@@ -731,21 +813,21 @@ public sealed partial class MainWindow : Window
             login.IsChecked = StartupRegistration.IsEnabled;
             SettingsChanged?.Invoke();
         };
-        var auto = new ToggleMenuFlyoutItem { Text = "Refresh when new data lands" };
+        var auto = new ToggleMenuFlyoutItem { Text = "Refresh when new data lands", Icon = new FontIcon { Glyph = "\uE895" } };
         auto.Click += (_, _) =>
         {
             _settings.AutoRefresh = auto.IsChecked;
             _settings.Save();
             SettingsChanged?.Invoke();
         };
-        var notify = new ToggleMenuFlyoutItem { Text = "Notify when collection fails" };
+        var notify = new ToggleMenuFlyoutItem { Text = "Notify when collection fails", Icon = new FontIcon { Glyph = "\uEA8F" } };
         notify.Click += (_, _) =>
         {
             _settings.NotifyProblems = notify.IsChecked;
             _settings.Save();
             SettingsChanged?.Invoke();
         };
-        var tray = new ToggleMenuFlyoutItem { Text = "Keep running in the tray when closed" };
+        var tray = new ToggleMenuFlyoutItem { Text = "Keep running in the tray when closed", Icon = new FontIcon { Glyph = "\uE8A7" } };
         tray.Click += (_, _) =>
         {
             _settings.CloseToTray = tray.IsChecked;
@@ -789,7 +871,7 @@ public sealed partial class MainWindow : Window
         zoomIn.Click += (_, _) => Zoom.In();
         var zoomOut = new MenuFlyoutItem { Text = "Zoom out", KeyboardAcceleratorTextOverride = "Ctrl+Minus", Icon = new FontIcon { Glyph = "" } };
         zoomOut.Click += (_, _) => Zoom.Out();
-        var zoomReset = new MenuFlyoutItem { KeyboardAcceleratorTextOverride = "Ctrl+0" };
+        var zoomReset = new MenuFlyoutItem { KeyboardAcceleratorTextOverride = "Ctrl+0", Icon = new FontIcon { Glyph = "\uE9A6" } };
         zoomReset.Click += (_, _) => Zoom.Reset();
         flyout.Opening += (_, _) => zoomReset.Text = $"Reset zoom ({Zoom.Label})";
         flyout.Items.Add(zoomIn);
@@ -982,6 +1064,9 @@ public sealed partial class MainWindow : Window
         {
             _scroller.UpdateLayout();
             _scroller.ChangeView(null, scroll, null, disableAnimation: true);
+            // A launch whose last input was a key rings the first tab, which no capture wants.
+            _focusSink.IsTabStop = true;
+            _focusSink.Focus(FocusState.Programmatic);
             if (Environment.GetEnvironmentVariable("DATAUSAGE_DEBUG_FULLPAGE") is { Length: > 0 } width && double.TryParse(width, out var w)) FitWindowToPage(w);
         });
     }

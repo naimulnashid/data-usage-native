@@ -121,6 +121,7 @@ public static class Shell
         if (ctx.Window.Content?.XamlRoot is null || state.DataDir is null) return;
         var name = new TextBox { Text = state.Device.DeviceLabel ?? "", PlaceholderText = Environment.MachineName, Header = "Device name", FontFamily = OnyxFonts.Sans };
         var split = new ComboBox { Header = "Split out on the overview", HorizontalAlignment = HorizontalAlignment.Stretch, FontFamily = OnyxFonts.Sans };
+        OnyxCursor.Hand(split);
         split.Items.Add("None");
         var names = await Task.Run(() => state.Queries?.ByApp(Core.Query.Scope.All).Apps.Take(25).Select(a => a.BaseName).ToList() ?? []);
         foreach (var n in names) split.Items.Add(n);

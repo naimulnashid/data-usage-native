@@ -81,6 +81,8 @@ public sealed class AppsPage(PageContext ctx) : IPage
         return page;
     }
 
+    public UIElement? Search => _box;
+
     public bool FocusSearch()
     {
         if (_box is not { IsLoaded: true } box) return false;
@@ -160,6 +162,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
         clear.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
         clear.Resources["ButtonBackgroundPressed"] = OnyxTheme.SurfaceHoverBrush;
         Ui.SetTip(clear, "Clear search");
+        OnyxCursor.Hand(clear);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(clear, "Clear search");
         clear.Click += (_, _) =>
         {
@@ -372,6 +375,8 @@ public sealed class AppsPage(PageContext ctx) : IPage
                 Child = stack,
                 Opacity = a.Hidden ? 0.6 : 1,
             };
+            // Its ground is the inset shade, which a skeleton would take for content.
+            Skeleton.Card(card);
             Ui.HoverLift(card, 3);
             card.PointerEntered += (_, _) =>
             {
@@ -388,6 +393,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
             };
             if (a.Detailed)
             {
+                OnyxCursor.Hand(card);
                 card.Tapped += (_, e) =>
                 {
                     if (FromButton(e.OriginalSource as DependencyObject, card)) return;

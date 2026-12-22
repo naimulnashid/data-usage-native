@@ -215,6 +215,7 @@ public static class AppActions
         button.Resources["ButtonBackgroundPressed"] = OnyxTheme.SurfaceHoverBrush;
         ToolTipService.SetToolTip(button, Ui.TipContent(name != baseName ? $"Rename, recolour or set a logo (originally {baseName})" : "Rename, recolour or set a logo"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"More for {name}");
+        OnyxCursor.Hand(button);
         // Reachable by keyboard even while invisible.
         button.GotFocus += (_, _) => button.Opacity = 1;
 
@@ -272,6 +273,7 @@ public static class AppActions
         var box = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, PlaceholderText = "Choose an app", FontFamily = OnyxFonts.Sans };
         foreach (var o in others) box.Items.Add(o.Name);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, $"App to merge {name} into");
+        OnyxCursor.Hand(box);
         stack.Children.Add(box);
         stack.Children.Add(Ui.Text("Its traffic is then shown as that app's on every page. Separate it again from that app's Merged apps.", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush, wrap: true));
         var error = Ui.Text("", TextStyle.Caption, 500, OnyxTheme.DangerBrush, wrap: true);
@@ -329,6 +331,7 @@ public static class AppActions
         button.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.AccentBrush;
         ToolTipService.SetToolTip(button, Ui.TipContent($"Separate: show {name} as an app of its own again"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"Separate {name}");
+        OnyxCursor.Hand(button);
         button.Click += async (_, _) =>
         {
             var err = await Task.Run(() => Merge(ctx, key, null));
@@ -344,27 +347,27 @@ public static class AppActions
     /// (store, service): it said how Windows records the app, not anything
     /// about its use.
     /// </summary>
-    public static StackPanel NameCell(PageContext ctx, string key, string name, string baseName, bool detailed,
+    public static Grid NameCell(PageContext ctx, string key, string name, string baseName, bool detailed,
         bool hidden = false, IReadOnlyList<(string Key, string Name)>? candidates = null)
     {
         var state = ctx.State;
-        var cell = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9.6, Background = OnyxTheme.TransparentBrush };
-        cell.Children.Add(AppIconView.Create(name, state.Colors, state.Icons, 18));
+        FrameworkElement label;
         if (detailed)
         {
             var link = Ui.Link(name, () => ctx.Navigate(new Route(PageKind.App, key)), OnyxTheme.TextBrush, TextStyle.Body);
             Ui.SetTip(link, $"{name} - open detail");
-            cell.Children.Add(link);
+            label = link;
         }
         else
         {
             var text = Ui.Text(name, TextStyle.Body);
             Ui.SetTip(text, $"{name} - too little activity for a detail page");
-            cell.Children.Add(text);
+            label = text;
         }
-        if (hidden) cell.Children.Add(Ui.Badge("hidden", padding: new Thickness(7, 1.5, 7, 2)));
         var menu = Menu(ctx, key, name, baseName, hidden, candidates);
-        cell.Children.Add(menu);
+        var cell = Ui.NameRow(AppIconView.Create(name, state.Colors, state.Icons, 18), label, 9.6,
+            hidden ? Ui.Badge("hidden", padding: new Thickness(7, 1.5, 7, 2)) : null, menu);
+        cell.Background = OnyxTheme.TransparentBrush;
         cell.PointerEntered += (_, _) => menu.Opacity = 1;
         cell.PointerExited += (_, _) =>
         {

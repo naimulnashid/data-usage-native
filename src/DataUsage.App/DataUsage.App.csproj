@@ -28,10 +28,10 @@
   <ItemGroup>
     <!-- The components, not the Microsoft.WindowsAppSDK meta-package, which
          also pulls in the AI and ML components (~60 MB) this app never calls. -->
-    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0" />
-    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="2.7.0" />
-    <PackageReference Include="Microsoft.WindowsAppSDK.InteractiveExperiences" Version="2.7.0" />
-    <PackageReference Include="Microsoft.WindowsAppSDK.DWrite" Version="2.7.0" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.InteractiveExperiences" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.DWrite" Version="2.7.2" />
     <!-- The tray icon. The core package: H.NotifyIcon.WinUI depends on the 1.x
          meta-package, which conflicts with the 2.x components above. -->
     <PackageReference Include="H.NotifyIcon" Version="2.4.1" />

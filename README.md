@@ -60,7 +60,7 @@ follows your GitHub theme.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/app-detail-light.webp">
-  <img src="docs/screenshots/app-detail.webp" alt="qBittorrent's page: its totals, daily usage with the heaviest day in its subtitle and a range menu, its average day by day of week and by month, hour of day, and traffic by network">
+  <img src="docs/screenshots/app-detail.webp" alt="Microsoft Edge's page: its totals, daily usage with the heaviest day in its subtitle and a range menu, hour of day, its average day by day of week and by month, traffic by network, the three programs merged into it, and the raw identities behind it">
 </picture>
 
 </details>
@@ -99,8 +99,8 @@ follows your GitHub theme.
 - **The tray icon** keeps the latest day's traffic in its tooltip, and its menu
   follows the app's light or dark theme. Notifications when a collection fails
   or stalls.
-- **Light or dark**, browser-style zoom from 50% to 200%, and Backspace to go
-  back from an app's page.
+- **Light or dark** in one click, browser-style zoom from 50% to 200%, and keys
+  to go back and to switch devices.
 - **Android phones**, optional: phones running the web project's
   [Android reporter](https://github.com/naimulnashid/data-usage-tracker/tree/main/android)
   upload through an end-to-end encrypted cloud inbox, which this app empties
@@ -202,9 +202,13 @@ folder). Set both, or a demo run writes into your real preferences.
   app's **Merged apps** card has a Separate button to undo it.
 - **Table or grid** on By App: the switch at the top right of the Apps card.
 - **Search** on By App: type in the box above the list, or press `/` or
-  Ctrl+F to reach it; Esc clears it.
-- **Click a Top 10 bar or a card** to open that app's page; **Backspace** goes
-  back.
+  Ctrl+F to reach it; Esc clears it, and a click elsewhere leaves it.
+- **Click a Top 10 bar or a card** to open that app's page; **Backspace** or
+  **Alt+Left** goes back.
+- **Switch device** with **Alt+1** (this PC), **Alt+2** and so on, in the
+  sidebar's order.
+- **Dark or light**: the sun/moon button in the top bar. Settings, **Theme** also
+  has Use Windows setting.
 - **Logos**: in the "..." menu choose **Set logo…** (or **Remove logo**), or
   drop an image on the app's name or card. Files dropped into the data folder's `logos\` work too.
 - **Zoom** like a browser: **Ctrl+Plus**, **Ctrl+Minus**, **Ctrl+mouse wheel**,

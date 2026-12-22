@@ -83,8 +83,7 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
         var menu = AppActions.Menu(ctx, app.Key, app.Name, app.BaseName, alwaysVisible: true);
         var head = Parts.PageHead(app.Name,
             $"{(app.First is { } f && app.Last is { } l ? $"{Format.DayShort(f)} – {Format.DayShort(l)} · " : "")}{app.Days} active days · {Format.Count(app.Rows)} records",
-            before: back, titleExtra: mark);
-        ((StackPanel)head.Children[1]).Children.Add(menu);
+            before: back, titleExtra: mark, titleAfter: menu);
         AppActions.AcceptLogoDrop(ctx, head, app.Name);
         page.Children.Add(head);
 
@@ -145,15 +144,13 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
             var table = new DataTable(columns) { RowPadding = 11 };
             foreach (var m in app.Members)
             {
-                var name = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9 };
-                name.Children.Add(AppIconView.Create(m.Name, state.Colors, state.Icons, 16, colorName: app.Name));
-                name.Children.Add(Ui.Text(m.Name, TextStyle.Small));
+                Border? badge = null;
                 if (m.MergedFrom is { } from)
                 {
-                    var badge = Ui.Badge("merged", padding: new Thickness(7, 1.5, 7, 2));
+                    badge = Ui.Badge("merged", padding: new Thickness(7, 1.5, 7, 2));
                     Ui.SetTip(badge, $"Merged by you, from {from.Name}");
-                    name.Children.Add(badge);
                 }
+                var name = Ui.NameRow(AppIconView.Create(m.Name, state.Colors, state.Icons, 16, colorName: app.Name), Ui.Text(m.Name, TextStyle.Small), 9, badge);
                 var bar = Ui.ShareBar((double)m.Bytes / Math.Max(1, max), new SolidColorBrush(color));
                 bar.Tag = "stretch";
                 bar.HorizontalAlignment = HorizontalAlignment.Stretch;

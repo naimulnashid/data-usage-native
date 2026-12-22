@@ -240,10 +240,8 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         FrameworkElement Half(string label, long bytes, double share, Windows.UI.Color color, Windows.UI.Color ink, bool icon)
         {
             var half = new StackPanel();
-            var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
-            head.Children.Add(icon ? AppIconView.Create(label, state.Colors, state.Icons, 15) : Ui.Swatch(color));
-            head.Children.Add(Ui.Text(label, TextStyle.Small, 400, OnyxTheme.TextDimBrush));
-            half.Children.Add(head);
+            half.Children.Add(Ui.NameRow(icon ? AppIconView.Create(label, state.Colors, state.Icons, 15) : Ui.Swatch(color),
+                Ui.Text(label, TextStyle.Small, 400, OnyxTheme.TextDimBrush), 7));
             // The figure in the text band, which on white is darker than the fill.
             var value = Parts.BytesValue(bytes, new SolidColorBrush(ink));
             value.Margin = new Thickness(0, 5, 0, 0);
@@ -360,18 +358,20 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         foreach (var n in networks.Networks)
         {
             table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var name = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9, Margin = new Thickness(0, 7, 0, 7) };
-            name.Children.Add(new FontIcon { Glyph = Parts.LinkGlyph(n.Kind), FontSize = 15, Foreground = brushes[r], VerticalAlignment = VerticalAlignment.Center });
+            var mark = new FontIcon { Glyph = Parts.LinkGlyph(n.Kind), FontSize = 15, Foreground = brushes[r], VerticalAlignment = VerticalAlignment.Center };
             var label = Ui.Text(NameOf(n), TextStyle.Small, 400, n.Named ? OnyxTheme.TextBrush : OnyxTheme.TextFaintBrush);
             if (!n.Named) label.FontStyle = Windows.UI.Text.FontStyle.Italic;
-            name.Children.Add(label);
+            TextBlock? more = null;
             if (n.Aliases.Count > 0)
             {
-                var more = Ui.Text($"+{n.Aliases.Count}", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush);
+                more = Ui.Text($"+{n.Aliases.Count}", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush);
                 more.VerticalAlignment = VerticalAlignment.Center;
-                name.Children.Add(more);
-                Ui.SetTip(name, $"{n.Label} - also seen as {string.Join(", ", n.Aliases)}");
+                // On the label itself too: its own tip would otherwise be only the cut name.
+                Ui.SetTip(label, $"{n.Label} - also seen as {string.Join(", ", n.Aliases)}");
+                Ui.SetTip(more, $"{n.Label} - also seen as {string.Join(", ", n.Aliases)}");
             }
+            var name = Ui.NameRow(mark, label, 9, more);
+            name.Margin = new Thickness(0, 7, 0, 7);
             Grid.SetRow(name, r);
             table.Children.Add(name);
             var total = Ui.Text(Format.Bytes(n.Total), TextStyle.Small, 400, numeric: true);
