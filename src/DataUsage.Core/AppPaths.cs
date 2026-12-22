@@ -30,6 +30,9 @@ public static class AppPaths
         ? local
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Data Usage Native");
 
+    /// <summary>A demo or test run, with both folders moved: it must not reach outside this PC.</summary>
+    public static bool IsDemoRun => Environment.GetEnvironmentVariable(LocalDirVariable) is { Length: > 0 };
+
     public static string LocationFile => Path.Combine(LocalDir, "location.json");
 
     /// <summary>

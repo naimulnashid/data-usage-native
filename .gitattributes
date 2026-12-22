@@ -11,3 +11,7 @@
 # Exported task definitions are UTF-16 LE, as their own declaration says;
 # eol normalisation would corrupt them, and schtasks then rejects the file.
 scripts/task/*.xml binary
+# The Gradle wrapper runs under sh on CI and Linux: CRLF there is "bad
+# interpreter". The jar is a binary git must not touch.
+android/gradlew text eol=lf
+*.jar binary

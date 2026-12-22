@@ -5,8 +5,8 @@ using DataUsage.Core.Srum;
 namespace DataUsage.Cli;
 
 /// <summary>
-/// An invented history for screenshots: an invented PC ("My PC"), invented
-/// networks, made-up volumes. A screenshot of the real app is a screenshot of
+/// An invented history for screenshots: an invented PC ("My PC") and phone
+/// ("Pixel 8", <see cref="DemoPhone"/>), invented networks, made-up volumes. A screenshot of the real app is a screenshot of
 /// somebody's usage.
 /// </summary>
 /// <remarks>
@@ -269,6 +269,15 @@ public static class DemoCommand
                 Backdate(db, runId, run.At, (long)Between(19000, 31000));
                 Console.WriteLine($"  run {n,2}  {run.At:dd MMM}  {window.Count} rows read, {inserted} inserted, {window.Count - inserted} already present");
             }
+            // At home at night and at weekends, on the café's Wi-Fi with the PC, else out.
+            bool OnWifi(DateTime t)
+            {
+                var day = HistoryDays - 1 - (_now.Date - t.Date).Days;
+                if (day < 0 || day >= HistoryDays || OffDays.Contains(day)) return false;
+                return (plans[day].Hours.TryGetValue(t.Hour, out var p) && p == Cafe) || plans[day].Weekend || t.Hour < 8 || t.Hour >= 19;
+            }
+            DemoPhone.Write(db, _now, OnWifi, rows.Where(r => r.AppId == 1 && r.Profile == Hotspot).Select(r => (r.T, r.Rx, r.Tx)), Rand);
+
             UsageDb.Checkpoint(db);
             UsageDb.Backup(db, AppPaths.BackupPath(outDir));
         }

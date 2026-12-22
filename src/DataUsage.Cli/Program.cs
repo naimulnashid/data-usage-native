@@ -35,6 +35,7 @@ public static class Program
                 "import-android" => ImportAndroid(rest),
                 "phones" => Phones(rest),
                 "inbox" => InboxCommand(rest),
+                "merge-phone" => MergePhone(rest),
                 "ingest" => Ingest(rest),
                 "demo-data" => DemoCommand.Run(rest),
                 "where" => Where(),
@@ -68,8 +69,16 @@ public static class Program
                 Each phone's totals, for comparing with the web dashboard.
             datausage inbox --url <https://...> --key <inbox-key.pem> [--tokens <json>]
                 Point this PC at the phones' cloud inbox (tokens default to inbox-tokens.json beside the key).
+            datausage inbox --create --url <https://...> --dir <folder>
+                Create this PC's key and tokens there, and point the app at them. Prints the SQL to register them.
+            datausage inbox --sql
+                That SQL again (SHA-256 digests only).
+            datausage inbox --pair [--port 7843] [--address 127.0.0.1]
+                Answer a phone's "Set up" over the home network until Ctrl+C, as Add a phone does.
             datausage inbox --drain [--dry-run] [--retry-failed]
                 Empty the inbox now, as each collector run does.
+            datausage merge-phone [--from <old id> --into <new id> [--apply]]
+                Fold a reinstalled phone app's old history into its new id. Lists the phones without arguments.
             datausage names
                 Raw identities -> members -> families, and any duplicate display names.
             datausage demo-data <dir>
@@ -284,6 +293,20 @@ public static class Program
             Console.WriteLine($"landed {r.Landed}, rejected {r.Failed}, {r.RowsWritten} new rows");
             return r.Failed > 0 ? 1 : 0;
         }
+        if (Flag(args, "create"))
+        {
+            var made = InboxSetup.Create(Arg(args, "url") ?? throw new ArgumentException("--url <https://...> is required"),
+                Arg(args, "dir") ?? InboxSetup.SuggestedDir(dir), dir, AppPaths.ReadLocation().AllowSystemDrive);
+            settings.Inbox = made;
+            settings.Save(dir);
+            Console.WriteLine($"key and tokens in {Path.GetDirectoryName(made.KeyPath)}. Back them up.\n\nRun this in the Supabase project's SQL editor:\n");
+            return PrintSql(made);
+        }
+        if (Flag(args, "sql") || Flag(args, "pair"))
+        {
+            if (settings.Inbox is not { IsSet: true } set) throw new InvalidOperationException("no inbox is set; run datausage inbox --create first");
+            return Flag(args, "sql") ? PrintSql(set) : Pair(set, int.Parse(Arg(args, "port") ?? $"{PairingServer.DefaultPort}"), Arg(args, "address"));
+        }
         var url = Arg(args, "url") ?? throw new ArgumentException("--url <https://...> is required");
         var key = Arg(args, "key") ?? throw new ArgumentException("--key <inbox-key.pem> is required");
         if (!url.StartsWith("https://", StringComparison.Ordinal)) throw new ArgumentException("the inbox address must be https://");
@@ -296,6 +319,51 @@ public static class Program
         settings.Inbox = next;
         settings.Save(dir);
         Console.WriteLine($"inbox      : {next.Url} (emptied on every collector run)");
+        return 0;
+    }
+
+    private static int PrintSql(InboxSettings cfg)
+    {
+        var (drain, ingest) = Inbox.LoadTokens(cfg);
+        Console.WriteLine(InboxSetup.Sql(drain, ingest));
+        return 0;
+    }
+
+    private static int Pair(InboxSettings cfg, int port, string? address)
+    {
+        using var server = PairingServer.Start(cfg, port, address is null ? null : System.Net.IPAddress.Parse(address));
+        server.Answered += r => Console.WriteLine($"{DateTime.Now:HH:mm:ss} {r}");
+        foreach (var a in PairingServer.LanAddresses()) Console.WriteLine($"address : http://{a}:{server.Port}");
+        Console.WriteLine($"token   : ingestToken in {cfg.ResolvedTokensPath}\nPC key  : {server.Fingerprint}\nWaiting for the phone. Ctrl+C to stop.");
+        Thread.Sleep(Timeout.Infinite);
+        return 0;
+    }
+
+    /// <summary>Lists the phones, shows what a merge would move, or merges after a backup.</summary>
+    private static int MergePhone(string[] args)
+    {
+        var dir = RequireDataDir();
+        using var db = UsageDb.Open(AppPaths.DatabasePath(dir), AppPaths.ReadLocation().AllowSystemDrive);
+        if (Arg(args, "from") is not { } from || Arg(args, "into") is not { } into)
+        {
+            using var cmd = db.CreateCommand();
+            cmd.CommandText = "SELECT device_id, label, first_seen, last_seen FROM android_devices ORDER BY label, first_seen";
+            using var r = cmd.ExecuteReader();
+            while (r.Read()) Console.WriteLine($"{r.GetString(0)}  {r.GetString(1)}  {r.GetString(2)[..10]} to {r.GetString(3)[..10]}");
+            Console.WriteLine("Pass --from <old id> --into <new id> to merge; add --apply to write.");
+            return 0;
+        }
+        foreach (var (table, rows) in PhoneMerge.Counts(db, from)) Console.WriteLine($"{table,-22} {rows}");
+        if (!Flag(args, "apply"))
+        {
+            Console.WriteLine("Dry run. Add --apply to merge.");
+            return 0;
+        }
+        var backup = Path.Combine(dir, $"data-usage.pre-merge-{DateTime.Now:yyyyMMdd-HHmmss}.db");
+        if (UsageDb.Backup(db, backup) is var status and not "ok") throw new InvalidOperationException($"backup {status}; nothing merged");
+        PhoneMerge.Merge(db, from, into);
+        UsageDb.Checkpoint(db);
+        Console.WriteLine($"merged. Backup: {backup}");
         return 0;
     }
 

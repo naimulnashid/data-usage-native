@@ -859,6 +859,9 @@ public sealed partial class MainWindow : Window
         var device = new MenuFlyoutItem { Text = "This PC…", Icon = new FontIcon { Glyph = "" } };
         device.Click += async (_, _) => await Shell.EditDevice(_ctx);
         flyout.Items.Add(device);
+        var phone = new MenuFlyoutItem { Text = "Add a phone…", Icon = new FontIcon { Glyph = "\uE8EA" } };
+        phone.Click += async (_, _) => await AddPhone.ShowAsync(_ctx);
+        flyout.Items.Add(phone);
         flyout.Items.Add(new MenuFlyoutSeparator());
 
         var login = new ToggleMenuFlyoutItem { Text = "Start at login", Icon = new FontIcon { Glyph = "\uE77B" } };

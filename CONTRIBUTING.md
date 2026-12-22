@@ -17,7 +17,9 @@ dotnet build DataUsageNative.slnx
 dotnet test --project tests\DataUsage.Core.Tests\DataUsage.Core.Tests.csproj
 ```
 
-The tests need no admin rights and no real data. If you touch the SRUM reader,
+The tests need no admin rights and no real data. For the phone app, `.\gradlew.bat
+assembleDebug` in `android\`; for the inbox function,
+`node --test supabase/functions/inbox/index.test.mjs`. If you touch the SRUM reader,
 check it field by field against SrumECmd with
 `dotnet run --project src\DataUsage.Cli -- read-srum <snapshot> --csv <csv>`;
 it must report 0 differences.

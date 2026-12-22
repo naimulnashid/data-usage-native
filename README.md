@@ -10,11 +10,10 @@ Internet → Data usage) but keeps only a month or two, and a Windows reset
 erases even that. This app copies it out every hour into a database on
 another drive, so the history survives.
 
-Built with WinUI 3 on .NET 10. A native port of the
-[Data Usage Dashboard](https://github.com/naimulnashid/data-usage-tracker) web
-app, sharing its design and its rules but no code. Local only: no server, no
-account, and no network calls unless you connect Android phones through their
-encrypted cloud inbox.
+Built with WinUI 3 on .NET 10. Local only: no server, no account, and no
+network calls unless you connect Android phones. For those, this repository
+also holds **Data Usage Reporter**, a small Android app that sends a phone's
+own per-app usage here through an encrypted cloud inbox.
 
 > **Status:** in active development, built for my own setup. Updates can change the database format, so back up the data folder before updating. It needs administrator approval once for its scheduled tasks, and a data folder off the Windows drive (by default `D:\PersistentData\data-usage-native`).
 
@@ -75,6 +74,25 @@ follows your GitHub theme.
 
 </details>
 
+<details>
+<summary><b>A phone</b>: the same pages in its own accent, and the app that reports it</summary>
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/phone-light.webp">
+  <img src="docs/screenshots/phone.webp" alt="A phone's overview in green: totals, trend, activity, hour of day, by day of week and by month, daily by app, Wi-Fi against mobile data, and tethering kept apart">
+</picture>
+
+**Data Usage Reporter** on the phone: first launch, syncing on its own, and its
+settings. It has one theme, dark; everything shown is invented too.
+
+<p>
+  <img src="docs/screenshots/android-reporter-setup.webp" width="32%" alt="Data Usage Reporter on first launch: not set up yet, usage access required with a Grant button, and the fields for the PC's address and token">
+  <img src="docs/screenshots/android-reporter-status.webp" width="32%" alt="Data Usage Reporter working: synced 12 minutes ago, every 6 hours on Wi-Fi only, with a Sync now button">
+  <img src="docs/screenshots/android-reporter-inbox.webp" width="32%" alt="Data Usage Reporter's lower half: the cloud inbox on with the PC's key, the background sync interval, the mobile data switch, and Full resync">
+</p>
+
+</details>
+
 ## Features
 
 - **Overview**: all-time, 30-day, 7-day and latest-day totals (up and down);
@@ -101,10 +119,10 @@ follows your GitHub theme.
   or stalls.
 - **Light or dark** in one click, browser-style zoom from 50% to 200%, and keys
   to go back and to switch devices.
-- **Android phones**, optional: phones running the web project's
-  [Android reporter](https://github.com/naimulnashid/data-usage-tracker/tree/main/android)
+- **Android phones**, optional: phones running **Data Usage Reporter**
+  ([`android/`](android), Android 8.0 or newer, no root, no dependencies)
   upload through an end-to-end encrypted cloud inbox, which this app empties
-  on every collector run. A sidebar then lists this PC and each phone, and a
+  on every collector run. **Add a phone…** in the settings menu sets one up. A sidebar then lists this PC and each phone, and a
   phone gets the same pages: Wi-Fi against mobile data, its apps, and a Sync
   Status that says how long it can stay away before Android deletes anything.
   Tethering is shown apart and never added to any total, because a PC
@@ -148,6 +166,55 @@ history is never deleted.
 **After a Windows reset**, reinstall with `-DataDir` pointing at the same
 folder. Everything collected before the reset is still there.
 
+### Add an Android phone (optional)
+
+Android keeps about 90 days of per-app usage, and only an app on the phone can
+read it. **Data Usage Reporter** does, and sends it to this PC through a **cloud
+inbox**, so the phone can report from any network and while the PC is off.
+
+**The inbox cannot read what it holds.** The phone seals each upload to a key
+only this PC has (P-256 ECDH, AES-256-GCM) and mixes a token into the key
+derivation, so the inbox cannot forge one either. It sees an upload's size, its
+time and the phone's random id.
+
+**1. Create the inbox, once.** It is one Edge Function and two tables on
+[Supabase](https://supabase.com/)'s free tier. Create a project, run
+`supabase/migrations/*.sql` in order in its SQL editor, then deploy the function
+with JWT verification off (it checks its own tokens):
+
+```bash
+supabase functions deploy inbox --no-verify-jwt
+```
+
+**2. Connect this PC, once.** In the app, open the settings menu, **Add a
+phone…**, and enter the inbox's address
+(`https://<project>.supabase.co/functions/v1/inbox`). The app creates this PC's
+key and tokens in a folder of their own, then gives you a line of SQL to run in
+the same editor; it holds SHA-256 digests only. **Back that folder up**: without
+the key, anything still in the inbox cannot be opened.
+
+**3. Set up each phone.** Install the `data-usage-reporter-<version>.apk`
+attached to the newest [release](https://github.com/naimulnashid/data-usage-native/releases)
+that carries one. In it, press **Grant** for usage access (Android never prompts
+for it, and without it the app sees only its own traffic). With the phone on the
+same network as the PC and **Add a phone…** open, enter the address and token it
+shows, then press **Set up from the PC** under Cloud inbox. Both screens show the
+same key fingerprint. Press **Sync now** once, and leave it: it syncs every 6
+hours on unmetered networks, both adjustable.
+
+The window answers the phone only while it is open. If the phone cannot reach
+the PC, allow Data Usage through Windows Firewall on **private** networks.
+
+- **Xiaomi's MIUI** refuses `adb install` unless Developer options → **Install
+  via USB** is on; copying the APK over and opening it in the file manager works.
+- **Android 9 and older** also needs **Grant phone permission**: those versions
+  read mobile data per SIM.
+- **Uninstalling the app** forgets the phone's id, so a reinstalled one appears
+  as a second phone. After it has synced once, `datausage merge-phone` lists the
+  phones and folds the old one into the new.
+- **Never add a phone's total to the PC's**: a PC tethering off the phone has
+  counted those bytes already.
+
 ## Configuration
 
 No configuration file is needed; everything below has a default.
@@ -160,7 +227,7 @@ holds everything that must survive a reset:
 | `live\data-usage.db` | The working SQLite database. |
 | `data-usage.db` | A consistent backup, rewritten after each collection. **Restore from this one.** |
 | `logos\` | App logos, named after the app (`Bitwarden.svg`). A phone's are in `logos\<phone>\`, for example `logos\pixel-8\`. |
-| `settings.json` | `DeviceLabel` (the name on the overview) and `SplitApp` (the app shown against everything else), both set from **This PC…** in the settings menu; and `Inbox`, the phones' cloud inbox, set with `datausage inbox`. |
+| `settings.json` | `DeviceLabel` (the name on the overview) and `SplitApp` (the app shown against everything else), both set from **This PC…** in the settings menu; and `Inbox`, the phones' cloud inbox, set by **Add a phone…**. |
 
 **The local folder**, `%LOCALAPPDATA%\Data Usage Native`, holds what is cheap
 to lose:
@@ -171,17 +238,14 @@ to lose:
 | `app-settings.json` | Theme, zoom, By App's table or grid, tray and notification choices. |
 | `logs\` | The collector's logs. |
 
-**Phones** (optional) need the inbox's address and this PC's key, set once
-from the CLI:
+**The phones' key folder** (optional, by default `DataUsageNative-keys` at the root
+of the data folder's drive) holds `inbox-key.pem` and `inbox-tokens.json`. It is
+kept out of the data folder, which is meant to be synced to a cloud, and only
+you can read it. An existing key is connected from the CLI:
 
 ```powershell
 datausage inbox --url https://<project>.supabase.co/functions/v1/inbox --key D:\keys\inbox-key.pem
 ```
-
-The tokens go in `inbox-tokens.json` beside the key, `{"drainToken": "...",
-"ingestToken": "..."}`; keep the key and tokens out of the synced data
-folder. `datausage import-android --db <web dashboard database>` copies the
-web dashboard's phone history in once.
 
 Two environment variables move both folders, for demo or test runs:
 `DATAUSAGE_DATA_DIR` (the data folder) and `DATAUSAGE_LOCAL_DIR` (the local
@@ -242,6 +306,8 @@ higher whenever the PC has used more than one. The per-network rows under
   ManagedEsent), so no third-party parser; SQLite (Microsoft.Data.Sqlite) for
   the history.
 - **CLI**: `datausage`, for collection, a report, the demo history and checks.
+- **Phone app** (`android/`): Kotlin on Android's public `NetworkStatsManager`,
+  with no dependencies at all. **Inbox** (`supabase/`): one Edge Function.
 
 ```mermaid
 flowchart TD
@@ -252,6 +318,8 @@ flowchart TD
   N --> DB
   DB --> B[("data-usage.db<br/>the backup")]
   DB --> A["The app: pages, charts, tray"]
+  P["Data Usage Reporter<br/>on each phone, every 6 hours"] -->|sealed to this PC's key| I["Cloud inbox<br/>cannot read it"]
+  I --> C
 ```
 
 - **Data Usage Native Collector** runs every 15 minutes, unelevated and without
@@ -273,10 +341,14 @@ flowchart TD
   Without phones it makes no network calls at all. With phones, it calls the
   cloud inbox to fetch their uploads, which are sealed to this PC's key
   (ECDH P-256, HKDF-SHA256, AES-256-GCM) so the inbox stores only ciphertext;
-  it sends nothing of the PC's. A cloud client you point at the data folder is
+  it sends nothing of the PC's. **Add a phone…** also answers phones on your home
+  network while it is open: one address, behind a token, giving out only the
+  inbox's address and this PC's public key. A cloud client you point at the data folder is
   the only other copy that leaves, and that is your choice.
 - **No credentials**: there is nothing to sign in to. The phones' inbox key
-  and tokens, when used, live in files you choose, outside the data folder.
+  and tokens, when used, live in a folder only you can read, outside the data
+  folder. A phone stores the inbox's address, this PC's public key and the token
+  in the app's private storage, and no usage.
 - **Privileges**: only the snapshot task runs as Administrator, and it runs
   nothing but Windows' own `cmd.exe` and `esentutl.exe` with fixed arguments;
   the app, the collector and anything you can edit run as you. The snapshot
@@ -312,6 +384,29 @@ in `docs/screenshots/`, dark and `-light`. The demo's own theme is `Theme` in
 `dotnet run --project src\DataUsage.Cli -- read-srum <snapshot> --csv <SrumECmd csv>`
 checks the SRUM reader field by field against
 [SrumECmd](https://ericzimmerman.github.io/)'s output for the same file.
+
+**The phone app** builds from `android\`, with a JDK as `JAVA_HOME` (Android
+Studio's bundled one works):
+
+```powershell
+cd android; .\gradlew.bat assembleDebug
+```
+
+A release build is signed only when `android\local.properties` has a
+`signing.properties` line naming a properties file with `storeFile`,
+`storePassword`, `keyAlias` and `keyPassword`; see
+[`android/app/build.gradle.kts`](android/app/build.gradle.kts). Its three images
+above come from an emulator, never a real phone:
+
+```powershell
+node scripts\Capture-Phone.mjs
+```
+
+**The inbox function's tests** run it with its database stubbed:
+
+```powershell
+node --test supabase/functions/inbox/index.test.mjs
+```
 
 A **release build** is what `scripts\Install.ps1` publishes: a self-contained
 `dotnet publish` of `src\DataUsage.App` in Release, into `publish\DataUsage`.

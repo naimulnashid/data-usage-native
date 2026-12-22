@@ -12,8 +12,8 @@ branches.
 
 ## What is in scope
 
-This is a local app with no network service, so the interesting boundaries
-are local ones:
+This is a local app with no standing network service, so most of the
+interesting boundaries are local ones:
 
 - **The elevated task.** `Data Usage Native Snapshot` runs as Administrator,
   and runs only `cmd.exe` and `esentutl.exe` from `System32` with every
@@ -25,6 +25,10 @@ are local ones:
   read the SRUM snapshot the elevated task leaves behind. Anything that lets
   another local account read or alter that snapshot or the usage database is
   in scope.
+- **The phones' path**: the sealed envelope, the inbox function in `supabase/`,
+  the phone app in `android/`, and the pairing answer **Add a phone…** gives on
+  the home network while it is open. Anything that lets someone without the
+  token read an upload, forge one, or swap the key a phone seals to is in scope.
 - **The installer and uninstaller** (`scripts\Install.ps1`, `Uninstall.ps1`),
   which register the tasks behind one UAC prompt.
 
