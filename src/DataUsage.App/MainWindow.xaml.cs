@@ -270,6 +270,22 @@ public sealed partial class MainWindow : Window
         AddKeys();
     }
 
+    /// <summary>A device by its shortcut: nothing happens when it is the one already open.</summary>
+    private void OpenDevice(string? phoneId)
+    {
+        if (phoneId != _state.Phone?.Id) _ = ShowDeviceAsync(phoneId);
+    }
+
+    /// <summary>By App with the keyboard in its search box, from whichever page is open.</summary>
+    private void SearchApps()
+    {
+        if (_page?.FocusSearch() == true) return;
+        _searchOnBuild = true;
+        Navigate(new Route(PageKind.Apps));
+    }
+
+    private bool _searchOnBuild;
+
     private void AddKeys()
     {
         // F5 re-reads the database, as a browser reloads.
@@ -313,8 +329,7 @@ public sealed partial class MainWindow : Window
                 var phones = _state.Phones;
                 if (phones.Count == 0 || at > phones.Count) return;
                 e.Handled = true;
-                var id = at == 0 ? null : phones[at - 1].Id;
-                if (id != _state.Phone?.Id) _ = ShowDeviceAsync(id);
+                OpenDevice(at == 0 ? null : phones[at - 1].Id);
             };
             Root.KeyboardAccelerators.Add(key);
         }
@@ -857,6 +872,31 @@ public sealed partial class MainWindow : Window
             foreach (var (item, value) in themeItems) item.IsChecked = _settings.Theme == value;
         };
         flyout.Items.Add(theme);
+
+        // Every shortcut, each doing what it says (rulebook: ui, "Keyboard").
+        // Rebuilt on every opening: the devices are the sidebar's as it is then.
+        var keys = new MenuFlyoutSubItem { Text = "Keyboard shortcuts", Icon = new FontIcon { Glyph = "\uE765" } };
+        flyout.Opening += (_, _) =>
+        {
+            keys.Items.Clear();
+            void Key(string text, string shortcut, Action run, bool enabled = true)
+            {
+                var item = new MenuFlyoutItem { Text = text, KeyboardAcceleratorTextOverride = shortcut, IsEnabled = enabled };
+                item.Click += (_, _) => run();
+                keys.Items.Add(item);
+            }
+            if (_state.Phones.Count > 0)
+            {
+                Key(_state.Device.Label, "Alt+1", () => OpenDevice(null));
+                foreach (var (phone, n) in _state.Phones.Take(8).Select((p, i) => (p, i + 2))) Key(phone.Label, $"Alt+{n}", () => OpenDevice(phone.Id));
+                keys.Items.Add(new MenuFlyoutSeparator());
+            }
+            Key("Search apps", "Ctrl+F", SearchApps);
+            Key("Back", "Alt+Left", () => { if (_page?.Back is { } to) Navigate(to); }, _page?.Back is not null);
+            Key("Refresh", "F5", () => _ = _state.ReloadAsync());
+            Ui.Menu(flyout);
+        };
+        flyout.Items.Add(keys);
         flyout.Items.Add(new MenuFlyoutSeparator());
 
         flyout.Items.Add(login);
@@ -994,6 +1034,11 @@ public sealed partial class MainWindow : Window
 
         _scroller.UpdateLayout();
         _scroller.ChangeView(null, keepScroll ? offset : 0, null, disableAnimation: true);
+        if (_searchOnBuild)
+        {
+            _searchOnBuild = false;
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => _page?.FocusSearch());
+        }
         ApplyDebugView();
     }
 

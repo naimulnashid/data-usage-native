@@ -206,7 +206,7 @@ folder). Set both, or a demo run writes into your real preferences.
 - **Click a Top 10 bar or a card** to open that app's page; **Backspace** or
   **Alt+Left** goes back.
 - **Switch device** with **Alt+1** (this PC), **Alt+2** and so on, in the
-  sidebar's order.
+  sidebar's order. Settings, **Keyboard shortcuts** lists every key.
 - **Dark or light**: the sun/moon button in the top bar. Settings, **Theme** also
   has Use Windows setting.
 - **Logos**: in the "..." menu choose **Set logo…** (or **Remove logo**), or
