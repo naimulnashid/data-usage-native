@@ -1,3 +1,4 @@
+import com.android.build.api.variant.impl.VariantOutputImpl
 import java.util.Properties
 
 plugins {
@@ -97,6 +98,17 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+// data-usage-reporter-<version>.apk, not app-release.apk (Onyx rulebook:
+// workflow, "Releases"). The debug build keeps its default name, which
+// scripts/Capture-Phone.mjs looks for.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.outputs.forEach { output ->
+            (output as VariantOutputImpl).outputFileName.set(output.versionName.map { "data-usage-reporter-$it.apk" })
+        }
     }
 }
 
