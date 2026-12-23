@@ -1,6 +1,7 @@
 /**
  * Photographs the phone app for the README: `node scripts/Capture-Phone.mjs`.
- * Three screens into docs/screenshots/, from invented settings.
+ * Three screens into docs/screenshots/, from invented settings, each dark
+ * (plain name) and light (`-light`).
  *
  * It only ever talks to an EMULATOR. Seeding a state overwrites the app's
  * settings, token and device id included, so a real phone on USB is ignored
@@ -105,6 +106,8 @@ async function boot() {
 /** The app's settings file, as SharedPreferences writes it. */
 function seed(values) {
     const xml = `<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n${Object.entries(values).map(([k, v]) => {
+        if (typeof v === 'boolean')
+            return `<boolean name="${k}" value="${v}" />`;
         if (typeof v === 'string')
             return `<string name="${k}">${v}</string>`;
         return k === 'sync_hours' ? `<int name="${k}" value="${v}" />` : `<long name="${k}" value="${v}" />`;
@@ -168,46 +171,50 @@ async function main() {
         bar('network -e mobile hide');
         bar('notifications -e visible false');
 
-        // First launch: what is missing, and the button that fixes it.
-        sh(`appops set ${PACKAGE} GET_USAGE_STATS ignore`);
-        seed({ device_id: 'de300000-0000-4000-8000-000000000001' });
-        await open();
-        await shoot('android-reporter-setup');
+        for (const light of [false, true]) {
+            const suffix = light ? '-light' : '';
+            // First launch: what is missing, and the button that fixes it.
+            sh(`appops set ${PACKAGE} GET_USAGE_STATS ignore`);
+            seed({ device_id: 'de300000-0000-4000-8000-000000000001', light_theme: light });
+            await open();
+            await shoot(`android-reporter-setup${suffix}`);
 
-        // Working, through the inbox set up from the PC.
-        sh(`appops set ${PACKAGE} GET_USAGE_STATS allow`);
-        const now = Date.now();
-        const working = {
-            device_id: 'de300000-0000-4000-8000-000000000001',
-            server_url: 'http://192.168.1.20:7843',
-            token: 'demo-token-not-a-real-one',
-            sync_hours: 6,
-            synced_through: Math.floor(now / (2 * HOUR)) * 2 * HOUR,
-            last_result: 'OK',
-            last_result_at: now - 12 * MINUTE,
-            last_success_at: now - 12 * MINUTE,
-            inbox_url: 'https://example.supabase.co/functions/v1/inbox',
-            inbox_key: demoKey(),
-        };
-        seed(working);
-        await open();
-        // Pressing the chosen interval books the job, which the status card reports.
-        await scrollToEnd();
-        const chip = find('6h');
-        if (!chip)
-            throw new Error('The 6h interval button is not on screen.');
-        sh(`input tap ${chip[0]} ${chip[1]}`);
-        await sleep(500);
-        for (let i = 0; i < 3; i++)
-            sh('input swipe 540 700 540 2000 200');
-        await sleep(1200);
-        await shoot('android-reporter-status');
+            // Working, through the inbox set up from the PC.
+            sh(`appops set ${PACKAGE} GET_USAGE_STATS allow`);
+            const now = Date.now();
+            const working = {
+                device_id: 'de300000-0000-4000-8000-000000000001',
+                server_url: 'http://192.168.1.20:7843',
+                token: 'demo-token-not-a-real-one',
+                light_theme: light,
+                sync_hours: 6,
+                synced_through: Math.floor(now / (2 * HOUR)) * 2 * HOUR,
+                last_result: 'OK',
+                last_result_at: now - 12 * MINUTE,
+                last_success_at: now - 12 * MINUTE,
+                inbox_url: 'https://example.supabase.co/functions/v1/inbox',
+                inbox_key: demoKey(),
+            };
+            seed(working);
+            await open();
+            // Pressing the chosen interval books the job, which the status card reports.
+            await scrollToEnd();
+            const chip = find('6h');
+            if (!chip)
+                throw new Error('The 6h interval button is not on screen.');
+            sh(`input tap ${chip[0]} ${chip[1]}`);
+            await sleep(500);
+            for (let i = 0; i < 3; i++)
+                sh('input swipe 540 700 540 2000 200');
+            await sleep(1200);
+            await shoot(`android-reporter-status${suffix}`);
 
-        // The same screen, scrolled to what sits below the fold.
-        seed(working);
-        await open();
-        await scrollToEnd();
-        await shoot('android-reporter-inbox');
+            // The same screen, scrolled to what sits below the fold.
+            seed(working);
+            await open();
+            await scrollToEnd();
+            await shoot(`android-reporter-inbox${suffix}`);
+        }
     }
     finally {
         if (started) {

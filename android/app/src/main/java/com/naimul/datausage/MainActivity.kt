@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -14,7 +15,9 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.ViewTreeObserver
 import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -108,7 +111,62 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
         ui = Ui(this)
+        applyTheme()
+        build()
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !SyncWatch.notificationsAllowed(this) && savedInstanceState == null
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFY)
+        }
+        // Books the watch for installs upgraded from 1.3, whose sync job was
+        // registered before the watch existed.
+        if (prefs.isConfigured) SyncWatch.schedule(this)
+    }
+
+    /** Colours for the views about to be made, and for what the framework draws: dialogs, cursors, the window. */
+    private fun applyTheme() {
+        Palette.light = prefs.lightTheme
+        val theme = if (Palette.light) R.style.Theme_Reporter_Light else R.style.Theme_Reporter
+        setTheme(theme)
+        window.setBackgroundDrawable(ColorDrawable(Palette.BG))
+        // The launch screen is drawn before any code runs. Android 12 and
+        // later remember this for the next launch; older ones open on black.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) splashScreen.setSplashScreenTheme(theme)
+    }
+
+    /**
+     * Switches theme by building the screen again in place. Not recreate():
+     * a sync or a setup in flight reports to this activity, and a new one
+     * would neither show it running nor hold back a second. What was typed
+     * and not yet saved, what the cards say, and the scroll all carry over.
+     */
+    private fun flipTheme() {
+        prefs.lightTheme = !prefs.lightTheme
+        val url = urlField.text.toString()
+        val token = tokenField.text.toString()
+        val notes = connectionNote.said to inboxNote.said
+        val y = scroll.scrollY
+
+        applyTheme()
+        build()
+
+        urlField.setText(url)
+        tokenField.setText(token)
+        notes.first?.let { (tone, message) -> connectionNote.say(tone, message) }
+        notes.second?.let { (tone, message) -> inboxNote.say(tone, message) }
+        refreshStatus()
+        // A ScrollView cannot scroll before it is laid out.
+        scroll.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                scroll.viewTreeObserver.removeOnPreDrawListener(this)
+                scroll.scrollTo(0, y)
+                return true
+            }
+        })
+    }
+
+    private fun build() {
         content = ui.column().apply { setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(16)) }
 
         content.addView(header())
@@ -128,7 +186,7 @@ class MainActivity : Activity() {
         }
         // Content scrolls under a transparent status bar, so the bar gets a
         // scrim of its own; sized to the inset in drawEdgeToEdge.
-        statusScrim = View(this).apply { setBackgroundColor(0xF2000000.toInt()) }
+        statusScrim = View(this).apply { setBackgroundColor(Palette.SCRIM) }
         setContentView(
             android.widget.FrameLayout(this).apply {
                 addView(scroll)
@@ -136,15 +194,6 @@ class MainActivity : Activity() {
             },
         )
         drawEdgeToEdge(scroll)
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            !SyncWatch.notificationsAllowed(this) && savedInstanceState == null
-        ) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFY)
-        }
-        // Books the watch for installs upgraded from 1.3, whose sync job was
-        // registered before the watch existed.
-        if (prefs.isConfigured) SyncWatch.schedule(this)
     }
 
     override fun onResume() {
@@ -172,10 +221,15 @@ class MainActivity : Activity() {
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.setDecorFitsSystemWindows(false)
+            // Dark clock and icons on the light theme.
+            val dark = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (Palette.light) dark else 0, dark)
         } else {
             @Suppress("DEPRECATION")
             window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
-                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                if (Palette.light) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0
         }
         val pad = ui.dp(16)
         scroll.setOnApplyWindowInsetsListener { _, insets ->
@@ -200,12 +254,16 @@ class MainActivity : Activity() {
     /* ---------------------------------------------------------- sections */
 
     private fun header(): View = ui.row().apply {
-        setPadding(ui.dp(4), ui.dp(8), ui.dp(4), ui.dp(6))
+        setPadding(ui.dp(4), ui.dp(4), 0, ui.dp(2))
         addView(
             ui.text("Data Usage Reporter", 24f, Palette.TEXT, bold = true),
             LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f),
         )
-        addView(ui.text("v${BuildConfig.VERSION_NAME}", 13f, Palette.TEXT_FAINT))
+        // Moon in dark, sun in light, as on the dashboard.
+        addView(
+            if (Palette.light) ui.iconButton(R.drawable.ic_sun, "Switch to dark theme") { flipTheme() }
+            else ui.iconButton(R.drawable.ic_moon, "Switch to light theme") { flipTheme() },
+        )
     }
 
     private fun statusCard(): View {
@@ -381,7 +439,7 @@ class MainActivity : Activity() {
             },
         )
         card.body.addView(
-            ui.text("Phone id ${prefs.deviceId.take(8)}", 12.5f, Palette.TEXT_FAINT).apply {
+            ui.text("Version ${BuildConfig.VERSION_NAME} · Phone id ${prefs.deviceId.take(8)}", 12.5f, Palette.TEXT_FAINT).apply {
                 setPadding(0, ui.dp(12), 0, 0)
             },
         )

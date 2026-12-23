@@ -83,12 +83,13 @@ follows your GitHub theme.
 </picture>
 
 **Data Usage Reporter** on the phone: first launch, syncing on its own, and its
-settings. It has one theme, dark; everything shown is invented too.
+settings, dark or light from the button at its top right. Everything shown is
+invented too.
 
 <p>
-  <img src="docs/screenshots/android-reporter-setup.webp" width="32%" alt="Data Usage Reporter on first launch: not set up yet, a Grant usage access button, and the fields for the PC's address and token">
-  <img src="docs/screenshots/android-reporter-status.webp" width="32%" alt="Data Usage Reporter working: synced 12 minutes ago, every 6 hours on Wi-Fi only, with a Sync now button">
-  <img src="docs/screenshots/android-reporter-inbox.webp" width="32%" alt="Data Usage Reporter's lower half: the cloud inbox on with the PC's key, the PC's address folded to one line, the background sync interval, the mobile data switch, and Full resync">
+  <picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/android-reporter-setup-light.webp"><img src="docs/screenshots/android-reporter-setup.webp" width="32%" alt="Data Usage Reporter on first launch: not set up yet, a Grant usage access button, and the fields for the PC's address and token"></picture>
+  <picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/android-reporter-status-light.webp"><img src="docs/screenshots/android-reporter-status.webp" width="32%" alt="Data Usage Reporter working: synced 12 minutes ago, every 6 hours on Wi-Fi only, with a Sync now button"></picture>
+  <picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/android-reporter-inbox-light.webp"><img src="docs/screenshots/android-reporter-inbox.webp" width="32%" alt="Data Usage Reporter's lower half: the cloud inbox on with the PC's key, the PC's address folded to one line, the background sync interval, the mobile data switch, and Full resync"></picture>
 </p>
 
 </details>
