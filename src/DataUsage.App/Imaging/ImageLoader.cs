@@ -69,11 +69,9 @@ public static class ImageLoader
             byte[]? bytes;
             var size = SKSizeI.Empty;
             var pixels = (int)Math.Ceiling(displaySize * Math.Max(1, scale) * 2);
-            if (path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
-            {
-                bytes = await Task.Run(() => RenderSvg(path, pixels));
-            }
-            else
+            bytes = await Task.Run(() => LogoCache.Get(path, pixels));
+            // No copy: a small image, or one only its own file shows right.
+            if (bytes is null && !path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
             {
                 (bytes, size) = await Task.Run(() =>
                 {

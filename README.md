@@ -254,6 +254,7 @@ to lose:
 | `location.json` | Which data folder to use. `Install.ps1` writes it. |
 | `app-settings.json` | Theme, zoom, By App's table or grid, tray and notification choices. |
 | `logs\` | The collector's logs. |
+| `logo-cache\` | Logos at the size they are shown, remade when missing. |
 
 **The phones' key folder** (optional, by default `DataUsageNative-keys` at the root
 of the data folder's drive) holds `inbox-key.pem` and `inbox-tokens.json`. It is
