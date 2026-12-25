@@ -235,7 +235,10 @@ public sealed class AppState : IDisposable
             var logos = Logos.Folder;
             var result = await Task.Run(() =>
             {
+                // First, so a write that changed nothing shown (a network
+                // sample every 15 minutes) costs these counts and no more.
                 var signature = Signature(queries.DatabasePath);
+                if (onlyIfChanged && signature == _signature) return default;
                 var names = queries.AppNamesByKey();
                 return (Signature: signature,
                     Colors: queries.ColorMap(),
@@ -246,7 +249,7 @@ public sealed class AppState : IDisposable
                     Phones: PhoneQueries.Devices(pc.DatabasePath),
                     PhoneHours: (queries as PhoneQueries)?.HoursSinceSuccess());
             });
-            if (onlyIfChanged && result.Signature == _signature) return;
+            if (result.Signature is null) return;
             _signature = result.Signature;
             Colors = result.Colors;
             ColorOverrides = result.Overrides;

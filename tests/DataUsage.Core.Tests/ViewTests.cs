@@ -136,6 +136,25 @@ public class ViewTests
     }
 
     [Fact]
+    public void AnObservationSeesItsWholeHourAndNoOther()
+    {
+        using var t = new TestDb();
+        UsageDb.InsertRows(t.Conn,
+        [
+            TestDb.Row("2026-09-01T09:59:59Z", 5, "DoSvc", 1, 1, "111"),
+            TestDb.Row("2026-09-01T10:00:00Z", 5, "DoSvc", 1, 1, "222"),
+            TestDb.Row("2026-09-01T11:00:00Z", 5, "DoSvc", 1, 1, "333"),
+            TestDb.Row("2026-09-01T11:59:59Z", 5, "DoSvc", 1, 1, "444"),
+        ]);
+        NetworkNames.Record(t.Conn, [new Connection("Clean", "Wi-Fi")], "2026-09-01T10:20:00.000Z");
+        NetworkNames.Record(t.Conn, [new Connection("Mixed", "Wi-Fi")], "2026-09-01T11:20:00.000Z");
+
+        var notes = NetworkNames.Resolve(t.Conn);
+        Assert.Contains("Clean -> profile 222", notes);
+        Assert.Contains(notes, n => n.StartsWith("Mixed:") && n.Contains("2 profiles"));
+    }
+
+    [Fact]
     public void RenamesAreValidatedAndKeepTheOriginalColour()
     {
         using var t = new TestDb();

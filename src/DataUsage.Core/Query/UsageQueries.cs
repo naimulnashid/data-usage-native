@@ -55,6 +55,13 @@ public sealed partial class UsageQueries(string databasePath, string? splitApp =
         return v is DBNull ? null : v;
     }
 
+    /// <summary>
+    /// Every identity, first seen first. The order is stated because it shows:
+    /// a family takes its name's capitals and its kind from the first identity
+    /// met, and a bare DISTINCT returns them in whatever order an index gives.
+    /// </summary>
+    private const string IdentitiesSql = "SELECT app_identity, app_kind FROM usage_records WHERE is_aggregate = 0 GROUP BY app_identity, app_kind ORDER BY MIN(local_date), MIN(id)";
+
     private static long L(SqliteDataReader r, int i) => r.IsDBNull(i) ? 0 : r.GetInt64(i);
 
     private static string? S(SqliteDataReader r, int i) => r.IsDBNull(i) ? null : r.GetString(i);
@@ -84,7 +91,7 @@ public sealed partial class UsageQueries(string databasePath, string? splitApp =
             if (families is null)
             {
                 families = [];
-                foreach (var (i, k) in Rows(db, "SELECT DISTINCT app_identity, app_kind FROM usage_records WHERE is_aggregate = 0", r => (r.GetString(0), r.GetString(1))))
+                foreach (var (i, k) in Rows(db, IdentitiesSql, r => (r.GetString(0), r.GetString(1))))
                 {
                     var x = AppNames.Resolve(i, k);
                     families.TryAdd(x.GroupKey, x);
@@ -114,7 +121,7 @@ public sealed partial class UsageQueries(string databasePath, string? splitApp =
     /// name. <see cref="AppNamesByKey"/> folds merged families into their targets.
     /// </summary>
     public HashSet<string> AppKeys() => With(db =>
-        Rows(db, "SELECT DISTINCT app_identity, app_kind FROM usage_records WHERE is_aggregate = 0", r => AppNames.Resolve(r.GetString(0), r.GetString(1)).GroupKey).ToHashSet());
+        Rows(db, IdentitiesSql, r => AppNames.Resolve(r.GetString(0), r.GetString(1)).GroupKey).ToHashSet());
 
     private static string? Newest(SqliteConnection db) => Scalar(db, "SELECT MAX(local_date) FROM usage_records") as string;
 
@@ -305,7 +312,7 @@ public sealed partial class UsageQueries(string databasePath, string? splitApp =
     public bool AppExists(string groupKey) => With(db =>
     {
         var resolve = Resolver(db);
-        return Rows(db, "SELECT DISTINCT app_identity, app_kind FROM usage_records WHERE is_aggregate = 0", r => (r.GetString(0), r.GetString(1)))
+        return Rows(db, IdentitiesSql, r => (r.GetString(0), r.GetString(1)))
             .Any(x => resolve(x.Item1, x.Item2).App.GroupKey == groupKey);
     });
 
@@ -522,7 +529,7 @@ public sealed partial class UsageQueries(string databasePath, string? splitApp =
     {
         var resolve = Resolver(db);
         var map = new Dictionary<string, (string, string)>();
-        foreach (var (i, k) in Rows(db, "SELECT DISTINCT app_identity, app_kind FROM usage_records WHERE is_aggregate = 0", r => (r.GetString(0), r.GetString(1))))
+        foreach (var (i, k) in Rows(db, IdentitiesSql, r => (r.GetString(0), r.GetString(1))))
         {
             var n = resolve(i, k);
             map.TryAdd(n.App.GroupKey, (n.DisplayName, n.BaseName));

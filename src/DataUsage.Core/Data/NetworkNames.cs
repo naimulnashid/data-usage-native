@@ -78,7 +78,10 @@ public static class NetworkNames
             var profiles = new List<string>();
             using (var cmd = conn.CreateCommand())
             {
-                cmd.CommandText = "SELECT DISTINCT l2_profile_id FROM usage_records WHERE substr(timestamp_utc, 1, 13) = $h AND l2_profile_id NOT IN ('', '0')";
+                // A range, not substr() = $h, which no index can serve: every
+                // pending observation then read the whole table, ~40 s a run
+                // (2026-12-25). '~' sorts after anything a timestamp holds.
+                cmd.CommandText = "SELECT DISTINCT l2_profile_id FROM usage_records WHERE timestamp_utc >= $h AND timestamp_utc < $h || '~' AND l2_profile_id NOT IN ('', '0')";
                 cmd.Parameters.AddWithValue("$h", hour);
                 using var r = cmd.ExecuteReader();
                 while (r.Read()) profiles.Add(r.GetString(0));

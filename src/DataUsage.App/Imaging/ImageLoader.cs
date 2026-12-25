@@ -50,6 +50,14 @@ public static class ImageLoader
         }
     }
 
+    /// <summary>A raster file's dimensions from its header alone; empty when Skia cannot tell.</summary>
+    private static SKSizeI PixelSize(byte[] file)
+    {
+        using var data = SKData.CreateCopy(file);
+        using var codec = SKCodec.Create(data);
+        return codec is null ? SKSizeI.Empty : codec.Info.Size;
+    }
+
     /// <summary>
     /// An image source for any supported file, or null when it cannot be read.
     /// Call on the UI thread; the decoding work happens off it.
@@ -59,18 +67,31 @@ public static class ImageLoader
         try
         {
             byte[]? bytes;
+            var size = SKSizeI.Empty;
+            var pixels = (int)Math.Ceiling(displaySize * Math.Max(1, scale) * 2);
             if (path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
             {
-                var pixels = (int)Math.Ceiling(displaySize * Math.Max(1, scale) * 2);
                 bytes = await Task.Run(() => RenderSvg(path, pixels));
             }
             else
             {
-                bytes = await Task.Run(() => File.ReadAllBytes(path));
+                (bytes, size) = await Task.Run(() =>
+                {
+                    var file = File.ReadAllBytes(path);
+                    return (file, PixelSize(file));
+                });
             }
             if (bytes is null || bytes.Length == 0) return null;
 
             var bitmap = new BitmapImage();
+            // Decoded at the size it is shown, or a 6000 px logo holds 137 MB
+            // to fill a 15 px box. One side only, which keeps the proportions,
+            // and never above the file's own size, which would enlarge it.
+            if (Math.Max(size.Width, size.Height) > pixels)
+            {
+                if (size.Width >= size.Height) bitmap.DecodePixelWidth = pixels;
+                else bitmap.DecodePixelHeight = pixels;
+            }
             using var stream = new InMemoryRandomAccessStream();
             await stream.WriteAsync(bytes.AsBuffer());
             stream.Seek(0);
