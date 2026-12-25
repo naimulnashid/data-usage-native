@@ -4,9 +4,9 @@
  * screenshots on it read as one product. `data-device` on <html> (the PC) or
  * on a section or card picks the family.
  *
- * Contrast, as measured: white on the blue fill #1570eb
- * 4.62:1; near-black on the green fill 10.57:1; blue text #4d97ff and green
- * #66eda5 on the dark surface, #0f5bc4 and #0b6b3a on white, all above 4.5:1.
+ * Values are Onyx's (dist/tokens.resolved.json). Contrast, measured
+ * 2026-12-25: white on the blue fill 4.62:1, text on the green fill 5.45:1 or
+ * more, accent text on cards 4.5:1 or more, in both themes.
  */
 
 :root {
@@ -20,12 +20,12 @@
   --laptop-on: #ffffff;
   --laptop-dim: rgba(47, 128, 237, 0.16);
   --laptop-glow: rgba(47, 128, 237, 0.28);
-  --phone: #3ddc84;
-  --phone-bright: #66eda5;
-  --phone-fill: #3ddc84;
-  --phone-on: #06140c;
-  --phone-dim: rgba(61, 220, 132, 0.14);
-  --phone-glow: rgba(61, 220, 132, 0.26);
+  --phone: #00e676;
+  --phone-bright: #00ff84;
+  --phone-fill: #00e676;
+  --phone-on: #000000;
+  --phone-dim: rgba(0, 230, 118, 0.16);
+  --phone-glow: rgba(0, 230, 118, 0.28);
 
   --gutter: var(--space-4);
 
@@ -43,12 +43,12 @@
     --laptop-fill: #1664d9;
     --laptop-dim: rgba(22, 100, 217, 0.1);
     --laptop-glow: rgba(22, 100, 217, 0.24);
-    --phone: #0d7340;
-    --phone-bright: #0b6b3a;
-    --phone-fill: #0d7340;
+    --phone: #007a3d;
+    --phone-bright: #006633;
+    --phone-fill: #007a3d;
     --phone-on: #ffffff;
-    --phone-dim: rgba(13, 115, 64, 0.1);
-    --phone-glow: rgba(13, 115, 64, 0.24);
+    --phone-dim: rgba(0, 122, 61, 0.1);
+    --phone-glow: rgba(0, 122, 61, 0.24);
   }
 }
 
@@ -58,12 +58,12 @@
   --laptop-fill: #1664d9;
   --laptop-dim: rgba(22, 100, 217, 0.1);
   --laptop-glow: rgba(22, 100, 217, 0.24);
-  --phone: #0d7340;
-  --phone-bright: #0b6b3a;
-  --phone-fill: #0d7340;
+  --phone: #007a3d;
+  --phone-bright: #006633;
+  --phone-fill: #007a3d;
   --phone-on: #ffffff;
-  --phone-dim: rgba(13, 115, 64, 0.1);
-  --phone-glow: rgba(13, 115, 64, 0.24);
+  --phone-dim: rgba(0, 122, 61, 0.1);
+  --phone-glow: rgba(0, 122, 61, 0.24);
 }
 
 /* The accent family follows data-device. :root[...] matches the specificity

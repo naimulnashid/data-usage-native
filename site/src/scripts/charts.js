@@ -170,14 +170,15 @@ const uploadTint = (hex) => `color-mix(in srgb, ${ink(hex)} 52%, var(--surface))
 const OTHER = 'var(--series-other)';
 const EVERYTHING_ELSE = '#C9C9D3';
 
+// The app's own ramps: AppTheme.ScopeColors, from Onyx's accents.
 const HEAT = {
   dark: {
     windows: ['#131519', '#12325c', '#17488a', '#1f62bd', '#2f80ed', '#6fb0ff'],
-    android: ['#131519', '#0d3a24', '#125234', '#1a7b4c', '#3ddc84', '#8af0b8'],
+    android: ['#131519', '#0d5435', '#0a7e48', '#05b25f', '#00e676', '#56eba3'],
   },
   light: {
     windows: ['#e1e6ed', '#c7dcf8', '#94bdf2', '#5b99e8', '#2a74dc', '#1252b0'],
-    android: ['#e1e6ed', '#c3ead3', '#8dd6ad', '#4dba80', '#1f9457', '#0d6b3c'],
+    android: ['#e1e6ed', '#bfdece', '#80bc9e', '#409b6e', '#007a3d', '#075c32'],
   },
 };
 
