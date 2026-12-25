@@ -16,6 +16,9 @@ public sealed record PhoneDevice(string Id, string Slug, string Label, string Re
     /// <summary>When its newest upload of any kind was sent.</summary>
     public string? LastAttemptAt { get; init; }
 
+    /// <summary>The first local day it has data for; null with none.</summary>
+    public string? FirstDay { get; init; }
+
     /// <summary>Uploads refused since the last stored one.</summary>
     public int Rejected { get; init; }
 
@@ -155,12 +158,13 @@ public sealed partial class PhoneQueries(string databasePath, string deviceId) :
                        (SELECT MAX(received_at) FROM android_sync_log l WHERE l.device_id = d.device_id AND l.status = 'success'),
                        (SELECT MAX(received_at) FROM android_sync_log l WHERE l.device_id = d.device_id),
                        (SELECT COUNT(*) FROM android_sync_log l WHERE l.device_id = d.device_id AND l.status != 'success' AND l.received_at >
-                           COALESCE((SELECT MAX(received_at) FROM android_sync_log o WHERE o.device_id = d.device_id AND o.status = 'success'), ''))
+                           COALESCE((SELECT MAX(received_at) FROM android_sync_log o WHERE o.device_id = d.device_id AND o.status = 'success'), '')),
+                       (SELECT MIN(local_date) FROM android_usage_records u WHERE u.device_id = d.device_id)
                 FROM android_devices d ORDER BY d.rowid
                 """;
-            var rows = new List<(string Id, string Label, string Release, int Sdk, string Seen, long Total, string? Ok, string? Tried, int Rejected)>();
+            var rows = new List<(string Id, string Label, string Release, int Sdk, string Seen, long Total, string? Ok, string? Tried, int Rejected, string? First)>();
             using (var r = cmd.ExecuteReader())
-                while (r.Read()) rows.Add((r.GetString(0), r.GetString(1), r.GetString(2), r.GetInt32(3), r.GetString(4), r.GetInt64(5), S(r, 6), S(r, 7), r.GetInt32(8)));
+                while (r.Read()) rows.Add((r.GetString(0), r.GetString(1), r.GetString(2), r.GetInt32(3), r.GetString(4), r.GetInt64(5), S(r, 6), S(r, 7), r.GetInt32(8), S(r, 9)));
             // Two phones of one model would collide on a slug and share a
             // logo folder; the second gets a suffix, as on the web.
             var seen = new Dictionary<string, int>();
@@ -169,7 +173,7 @@ public sealed partial class PhoneQueries(string databasePath, string deviceId) :
                     var label = x.Label.Length > 0 ? x.Label : x.Id;
                     var slug = Slug(label);
                     var n = seen[slug] = seen.GetValueOrDefault(slug) + 1;
-                    return new PhoneDevice(x.Id, n == 1 ? slug : $"{slug}-{n}", label, x.Release, x.Sdk, x.Seen, x.Total) { LastUploadAt = x.Ok, LastAttemptAt = x.Tried, Rejected = x.Rejected };
+                    return new PhoneDevice(x.Id, n == 1 ? slug : $"{slug}-{n}", label, x.Release, x.Sdk, x.Seen, x.Total) { LastUploadAt = x.Ok, LastAttemptAt = x.Tried, Rejected = x.Rejected, FirstDay = x.First };
                 })
                 .OrderByDescending(d => d.Total).ToList();
         }

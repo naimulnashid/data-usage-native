@@ -23,7 +23,7 @@ public sealed class SyncPage(PageContext ctx) : IPage
 
     public void Placeholder()
     {
-        _data = Views.Placeholder.Sync();
+        _data = Views.Placeholder.Sync(ctx.State.Sync?.TotalRuns);
         _collector = _snapshot = Views.Placeholder.Task();
     }
 

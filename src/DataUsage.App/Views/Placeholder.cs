@@ -11,9 +11,11 @@ namespace DataUsage.App.Views;
 /// </summary>
 /// <remarks>
 /// Shaped like a typical history - 100 days, the top eight apps and Other, a
-/// handful of networks, eleven runs - because what can differ from the real
-/// page is only what depends on the data: how many rows a list has, whether a
-/// legend wraps. Nothing here is anyone's usage.
+/// handful of networks, a full page of runs - because what can differ from the
+/// real page is only what depends on the data: how many rows a list has,
+/// whether a legend wraps. What the app already holds (the number of runs, a
+/// device's first day) is passed in instead of guessed. Nothing here is
+/// anyone's usage.
 /// </remarks>
 public static class Placeholder
 {
@@ -33,6 +35,10 @@ public static class Placeholder
 
     public static List<HourPoint> Hourly() =>
         Enumerable.Range(0, 24).Select(h => new HourPoint(h, (2 + h % 5) * GB, (20 + h % 7) * GB)).ToList();
+
+    /// <param name="first">The device's first day, when known: it decides how many six-month blocks the full history has.</param>
+    public static List<(string Date, long Total)> Heat(string? first) =>
+        Heat(DateOnly.TryParseExact(first, "yyyy-MM-dd", out var d) ? Math.Max(1, DateOnly.FromDateTime(DateTime.Now).DayNumber - d.DayNumber + 1) : 100);
 
     public static List<(string Date, long Total)> Heat(int days = 100) =>
         Enumerable.Range(0, days).Select(i => (Day(i), (1 + i % 9) * GB)).ToList();
@@ -67,8 +73,13 @@ public static class Placeholder
         [(LinkKind.Wifi, 681 * GB), (LinkKind.Wired, 0)],
         [
             new NetworkRow("1", "HomeNet-5G", true, ["HomeNet"], 660 * GB),
-            new NetworkRow("2", "Corner Café Guest", true, [], 19 * GB),
-            new NetworkRow("3", "Wi-Fi", false, [], 1 * GB),
+            new NetworkRow("2", "Corner Café Guest", true, [], 12 * GB),
+            new NetworkRow("3", "HomeNet", true, [], 4 * GB),
+            new NetworkRow("4", "Library", true, [], 2 * GB),
+            new NetworkRow("5", "Phone hotspot", true, [], 1 * GB),
+            new NetworkRow("6", "Wi-Fi", false, [], 1 * GB),
+            new NetworkRow("7", "Wi-Fi", false, [], 512 * MB),
+            new NetworkRow("0", "No network profile", false, [], 512 * MB),
         ]);
 
     public static ByAppData ByApp()
@@ -98,24 +109,29 @@ public static class Placeholder
         [new AppNetwork("1", "HomeNet-5G", 130 * GB), new AppNetwork("2", "Corner Café Guest", 6 * GB), new AppNetwork("3", "Wi-Fi, unnamed", 185 * MB)],
         [], []);
 
-    public static SyncData Sync()
+    /// <summary>More than one page of a log, so its pager is there: an hourly collector passes that in two days.</summary>
+    private const int LongLog = 312;
+
+    /// <param name="total">Every run logged, when known.</param>
+    public static SyncData Sync(long? total)
     {
-        var runs = Enumerable.Range(0, 11).Select(i =>
+        var count = Math.Max(1, total ?? LongLog);
+        var runs = Enumerable.Range(0, (int)Math.Min(count, Parts.RunsPageSize)).Select(i =>
         {
             var at = DateTime.UtcNow.AddDays(-7 * i).ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
-            return new SyncRun(11 - i, at, at, "success", 11000, 1200, 9800, at, at, "ok", 24000, null);
+            return new SyncRun(count - i, at, at, "success", 11000, 1200, 9800, at, at, "ok", 24000, null);
         }).ToList();
-        return new SyncData(runs, runs.Count, runs[0], 1, 18315, new Coverage(Day(96), Day(0), 97), 0);
+        return new SyncData(runs, count, runs[0], 1, 18315, new Coverage(Day(96), Day(0), 97), 0);
     }
 
     public static PhoneSyncData PhoneSync()
     {
-        var uploads = Enumerable.Range(0, 12).Select(i =>
+        var uploads = Enumerable.Range(0, Parts.RunsPageSize).Select(i =>
         {
             var at = DateTime.UtcNow.AddHours(-6 * i).ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
             return new PhoneUpload(at, at, "success", 1500, 40, 120, null);
         }).ToList();
-        return new PhoneSyncData(uploads, uploads.Count, uploads[0].ReceivedAt, 1, 0, uploads[0].ReceivedAt, 82000, 140, 180, 89);
+        return new PhoneSyncData(uploads, LongLog, uploads[0].ReceivedAt, 1, 0, uploads[0].ReceivedAt, 82000, 140, 180, 89);
     }
 
     public static TaskInfo Task() => new(true, false, DateTime.UtcNow, 0, DateTime.UtcNow.AddMinutes(15));

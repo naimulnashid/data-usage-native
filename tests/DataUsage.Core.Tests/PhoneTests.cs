@@ -304,6 +304,7 @@ public class PhoneTests
             UsageDb.Exec(t.Conn, "INSERT INTO android_sync_log(device_id, received_at, status) VALUES('" + Device + "', $at, $s)", ("$at", day + "T00:00:00.000Z"), ("$s", status));
         var phone = PhoneQueries.Devices(t.Path_).Single();
         Assert.Equal((2, "2027-01-02T00:00:00.000Z", "2027-01-04T00:00:00.000Z"), (phone.Rejected, phone.LastUploadAt, phone.LastAttemptAt));
+        Assert.Equal("2026-11-01", phone.FirstDay);
     }
 
     [Fact]

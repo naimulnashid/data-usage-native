@@ -47,7 +47,8 @@ public sealed class OverviewPage(PageContext ctx) : IPage
 
     public void Placeholder()
     {
-        _data = Views.Placeholder.Overview(ctx.State.Device.Split);
+        // The split is the PC's setting: a phone has no such card.
+        _data = Views.Placeholder.Overview(ctx.State.Phone is null ? ctx.State.Device.Split : null);
         _timeline = Views.Placeholder.Timeline();
         _networks = Views.Placeholder.Networks();
         _phone = ctx.State.Phone is null ? null : new PhoneExtras(_networks.Total * 9 / 10, _networks.Total / 10, 0, []);
