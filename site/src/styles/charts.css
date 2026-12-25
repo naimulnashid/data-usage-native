@@ -10,7 +10,7 @@
   --bg-inset: var(--surface-inset);
   --grid: var(--chart-grid);
   --tip-bg: var(--popover);
-  --row-hover: var(--surface-hover);
+  --row-hover: var(--hover-fill);
   --shadow: var(--shadow-card);
   --ink-lo: 0.45;
   --ink-hi: 1;
@@ -130,6 +130,8 @@ th[aria-sort='ascending'] button, th[aria-sort='descending'] button { color: var
 th.num, td.num { text-align: right; }
 td { padding: 10px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 tbody tr:hover td { background: var(--row-hover); }
+/* text-faint is under 4.5:1 on the hover fill. */
+tbody tr:hover { --text-faint: var(--text-dim); }
 .app-cell { display: flex; align-items: center; gap: 10px; }
 .app-logo { flex: none; object-fit: contain; }
 .app-swatch { display: block; flex: none; border-radius: 6px; }

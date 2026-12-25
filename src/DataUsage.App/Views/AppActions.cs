@@ -212,8 +212,8 @@ public static class AppActions
             Opacity = alwaysVisible ? 1 : 0,
             OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(150) },
         };
-        button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
-        button.Resources["ButtonBackgroundPressed"] = OnyxTheme.SurfaceHoverBrush;
+        button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
+        button.Resources["ButtonBackgroundPressed"] = OnyxTheme.HoverFillBrush;
         ToolTipService.SetToolTip(button, Ui.TipContent(name != baseName ? $"Rename, recolour or set a logo (originally {baseName})" : "Rename, recolour or set a logo"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"More for {name}");
         OnyxCursor.Hand(button);
@@ -290,8 +290,8 @@ public static class AppActions
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(0, 4, 0, 4),
         };
-        box.Resources["ListViewItemBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
-        box.Resources["ListViewItemBackgroundPressed"] = OnyxTheme.SurfaceHoverBrush;
+        box.Resources["ListViewItemBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
+        box.Resources["ListViewItemBackgroundPressed"] = OnyxTheme.HoverFillBrush;
         box.Resources["ListViewItemBackgroundSelected"] = OnyxTheme.AccentDimBrush;
         box.Resources["ListViewItemBackgroundSelectedPointerOver"] = OnyxTheme.AccentDimBrush;
         box.Resources["ListViewItemBackgroundSelectedPressed"] = OnyxTheme.AccentDimBrush;
@@ -372,7 +372,7 @@ public static class AppActions
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
+        button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
         button.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.AccentBrush;
         ToolTipService.SetToolTip(button, Ui.TipContent($"Separate: show {name} as an app of its own again"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"Separate {name}");

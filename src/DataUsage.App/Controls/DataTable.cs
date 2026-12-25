@@ -136,14 +136,18 @@ public sealed class DataTable
         Grid.SetRow(wash, row);
         Grid.SetColumnSpan(wash, _columns.Count);
         _grid.Children.Add(wash);
+        // Faint text is too weak on the hover fill, so a lit row steps it up.
+        var faint = cells.SelectMany(FaintText).ToList();
         void Lit(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
         {
-            wash.Background = OnyxTheme.SurfaceHoverBrush;
+            wash.Background = OnyxTheme.HoverFillBrush;
+            foreach (var text in faint) text.Foreground = OnyxTheme.TextDimBrush;
             onHover?.Invoke(true);
         }
         void Unlit(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
         {
             wash.Background = OnyxTheme.TransparentBrush;
+            foreach (var text in faint) text.Foreground = OnyxTheme.TextFaintBrush;
             onHover?.Invoke(false);
         }
         void Opens(FrameworkElement part)
@@ -186,6 +190,14 @@ public sealed class DataTable
             _grid.Children.Add(content);
         }
     }
+
+    private static IEnumerable<TextBlock> FaintText(UIElement? cell) => cell switch
+    {
+        TextBlock text when Equals(text.Foreground, OnyxTheme.TextFaintBrush) => [text],
+        Panel panel => panel.Children.SelectMany(FaintText),
+        Border border => FaintText(border.Child),
+        _ => [],
+    };
 
     public int RowCount => _row - 1;
 

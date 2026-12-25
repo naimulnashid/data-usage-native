@@ -36,8 +36,8 @@ public static class OnyxChip
             BorderBrush = edge,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        chip.Resources["ButtonBackgroundPointerOver"] = active ? fill : OnyxTheme.SurfaceHoverBrush;
-        chip.Resources["ButtonBackgroundPressed"] = active ? fill : OnyxTheme.SurfaceHoverBrush;
+        chip.Resources["ButtonBackgroundPointerOver"] = active ? fill : OnyxTheme.HoverFillBrush;
+        chip.Resources["ButtonBackgroundPressed"] = active ? fill : OnyxTheme.HoverFillBrush;
         chip.Resources["ButtonBorderBrushPointerOver"] = edge;
         chip.Resources["ButtonBorderBrushPressed"] = edge;
         // A step that cannot be taken keeps its shape and is dimmed as a whole
