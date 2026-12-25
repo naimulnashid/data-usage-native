@@ -227,10 +227,24 @@ holds everything that must survive a reset:
 
 | Path | What it is |
 |---|---|
-| `live\data-usage.db` | The working SQLite database. |
+| `live\data-usage.db` | The working SQLite database, unless `LiveDir` puts it elsewhere. |
 | `data-usage.db` | A consistent backup, rewritten after each collection. **Restore from this one.** |
 | `logos\` | App logos, named after the app (`Bitwarden.svg`). A phone's are in `logos\<phone>\`, for example `logos\pixel-8\`. |
-| `settings.json` | `DeviceLabel` (the name on the overview) and `SplitApp` (the app shown against everything else), both set from **This PC…** in the settings menu; and `Inbox`, the phones' cloud inbox, set by **Add a phone…**. |
+| `settings.json` | `DeviceLabel` (the name on the overview) and `SplitApp` (the app shown against everything else), both set from **This PC…** in the settings menu; `Inbox`, the phones' cloud inbox, set by **Add a phone…**; and `LiveDir`, set by `datausage move-live`. |
+
+**If a sync client watches the data folder**, keep the working database out of
+its sight. Nothing is gained by uploading it, and reading it mid-write can only
+do harm; the backup is what a sync client should have. Exit the app, then:
+
+```powershell
+datausage move-live D:\DataUsageNative-live
+```
+
+It copies the database, checks that every row matches, then switches over and
+says where the old copy is. `datausage move-live --default` moves it back.
+
+**A missing working database is restored from the backup**, never started
+empty, and a backup is never replaced by a much shorter history.
 
 **The local folder**, `%LOCALAPPDATA%\Data Usage Native`, holds what is cheap
 to lose:
@@ -317,7 +331,7 @@ flowchart TD
   C["Data Usage Native Collector<br/>every 15 min, not elevated"] --> S["Data Usage Native Snapshot<br/>the one elevated step: esentutl /vss"]
   S --> R["Journal replay on the copy, then ESE reads the network table"]
   C --> N["The network the PC is on, every run"]
-  R --> DB[("live\data-usage.db<br/>on the data folder's drive")]
+  R --> DB[("live\data-usage.db<br/>the working database")]
   N --> DB
   DB --> B[("data-usage.db<br/>the backup")]
   DB --> A["The app: pages, charts, tray"]

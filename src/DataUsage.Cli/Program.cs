@@ -39,6 +39,7 @@ public static class Program
                 "ingest" => Ingest(rest),
                 "demo-data" => DemoCommand.Run(rest),
                 "where" => Where(),
+                "move-live" => MoveLive(rest),
                 "names" => Names(rest),
                 _ => Usage(),
             };
@@ -79,6 +80,8 @@ public static class Program
                 Empty the inbox now, as each collector run does.
             datausage merge-phone [--from <old id> --into <new id> [--apply]]
                 Fold a reinstalled phone app's old history into its new id. Lists the phones without arguments.
+            datausage move-live <folder> | --default
+                Keep the working database in another folder, such as one no sync client watches, or back in the data folder.
             datausage names
                 Raw identities -> members -> families, and any duplicate display names.
             datausage demo-data <dir>
@@ -182,7 +185,7 @@ public static class Program
         if (args.Length == 0) return Usage();
         var dir = RequireDataDir();
         var rows = SrumReader.ReadNetworkUsage(args[0]);
-        using var db = UsageDb.Open(AppPaths.DatabasePath(dir), AppPaths.ReadLocation().AllowSystemDrive || Flag(args, "allow-system-drive"));
+        using var db = LiveFolder.Open(dir, AppPaths.ReadLocation().AllowSystemDrive || Flag(args, "allow-system-drive"));
         var inserted = UsageDb.InsertRows(db, rows);
         Console.WriteLine($"read {rows.Count}, inserted {inserted}, already present {rows.Count - inserted}");
         foreach (var note in NetworkNames.Resolve(db)) Console.WriteLine("network: " + note);
@@ -214,7 +217,7 @@ public static class Program
         var source = Arg(args, "db") ?? throw new ArgumentException("--db <web backup .db> is required");
         var dir = RequireDataDir();
         var location = AppPaths.ReadLocation();
-        using var db = UsageDb.Open(AppPaths.DatabasePath(dir), location.AllowSystemDrive || Flag(args, "allow-system-drive"));
+        using var db = LiveFolder.Open(dir, location.AllowSystemDrive || Flag(args, "allow-system-drive"));
         var sw = Stopwatch.StartNew();
         var r = WebImport.Run(db, source);
         Console.WriteLine($"usage rows : {r.Rows} in source, {r.RowsNew} new here ({r.Rows - r.RowsNew} already present)");
@@ -241,7 +244,7 @@ public static class Program
     {
         var source = Arg(args, "db") ?? throw new ArgumentException("--db <web backup .db> is required");
         var dir = RequireDataDir();
-        using var db = UsageDb.Open(AppPaths.DatabasePath(dir), AppPaths.ReadLocation().AllowSystemDrive || Flag(args, "allow-system-drive"));
+        using var db = LiveFolder.Open(dir, AppPaths.ReadLocation().AllowSystemDrive || Flag(args, "allow-system-drive"));
         var sw = Stopwatch.StartNew();
         var r = PhoneImport.Run(db, source);
         Console.WriteLine($"phones     : {r.Devices}, apps {r.Apps}, uploads {r.Uploads} new, prefs {r.Prefs}");
@@ -288,7 +291,7 @@ public static class Program
         if (Flag(args, "drain"))
         {
             if (settings.Inbox is not { IsSet: true } inbox) throw new InvalidOperationException("no inbox is set; run datausage inbox --url ... --key ... first");
-            using var db = UsageDb.Open(AppPaths.DatabasePath(dir), AppPaths.ReadLocation().AllowSystemDrive);
+            using var db = LiveFolder.Open(dir, AppPaths.ReadLocation().AllowSystemDrive);
             var r = Inbox.DrainAsync(db, inbox, Console.WriteLine, retryFailed: Flag(args, "retry-failed"), dryRun: Flag(args, "dry-run")).GetAwaiter().GetResult();
             Console.WriteLine($"landed {r.Landed}, rejected {r.Failed}, {r.RowsWritten} new rows");
             return r.Failed > 0 ? 1 : 0;
@@ -343,7 +346,7 @@ public static class Program
     private static int MergePhone(string[] args)
     {
         var dir = RequireDataDir();
-        using var db = UsageDb.Open(AppPaths.DatabasePath(dir), AppPaths.ReadLocation().AllowSystemDrive);
+        using var db = LiveFolder.Open(dir, AppPaths.ReadLocation().AllowSystemDrive);
         if (Arg(args, "from") is not { } from || Arg(args, "into") is not { } into)
         {
             using var cmd = db.CreateCommand();
@@ -364,6 +367,19 @@ public static class Program
         PhoneMerge.Merge(db, from, into);
         UsageDb.Checkpoint(db);
         Console.WriteLine($"merged. Backup: {backup}");
+        return 0;
+    }
+
+    private static int MoveLive(string[] args)
+    {
+        var dir = RequireDataDir();
+        if (args.Length == 0) return Usage();
+        // An open window or tray would go on watching the old file.
+        // Names match in any case, so this command (datausage.exe) finds itself.
+        if (!AppPaths.IsDemoRun && Process.GetProcessesByName("DataUsage").Any(p => p.Id != Environment.ProcessId))
+            throw new InvalidOperationException("Data Usage is running. Exit it (tray icon included), or let the collection finish, then try again.");
+        var (from, to) = LiveFolder.Move(dir, Flag(args, "default") ? null : args[0], AppPaths.ReadLocation().AllowSystemDrive || Flag(args, "allow-system-drive"));
+        Console.WriteLine($"database : {to} (every row matches)\nold copy : {from}\nThe old copy is no longer used. Delete it once the next collection has run.");
         return 0;
     }
 

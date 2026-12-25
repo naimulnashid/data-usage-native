@@ -211,11 +211,12 @@ public sealed class TrayProcess : IDisposable
         _watcher = null;
         _queries = null;
         if (dir is null) return;
-        _queries = new UsageQueries(AppPaths.DatabasePath(dir), DeviceSettings.Load(dir).Split);
-        var live = Path.GetDirectoryName(AppPaths.DatabasePath(dir))!;
+        var database = AppPaths.DatabasePath(dir);
+        _queries = new UsageQueries(database, DeviceSettings.Load(dir).Split);
+        var live = Path.GetDirectoryName(database)!;
         try
         {
-            Directory.CreateDirectory(live);
+            LiveFolder.Ensure(dir);
             _watcher = new FileSystemWatcher(live, "data-usage.db*") { EnableRaisingEvents = true, NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName };
             // Not the -shm file: every reader of a WAL database writes it, this
             // process's own read included, so each read would schedule the

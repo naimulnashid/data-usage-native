@@ -62,7 +62,15 @@ public static class AppPaths
         ? Path.GetFullPath(env)
         : ReadLocation().DataDir;
 
-    public static string DatabasePath(string dataDir) => Path.Combine(dataDir, "live", "data-usage.db");
+    /// <summary>
+    /// The working database: in the folder <c>settings.json</c> names, else
+    /// <c>live\</c> in the data folder. Throws <see cref="IOException"/> when that
+    /// file is there and cannot be read: guessing would open the wrong database.
+    /// </summary>
+    public static string DatabasePath(string dataDir) =>
+        Path.Combine(DeviceSettings.LiveDirOf(dataDir) ?? DefaultLiveDir(dataDir), "data-usage.db");
+
+    public static string DefaultLiveDir(string dataDir) => Path.Combine(dataDir, "live");
 
     /// <summary>
     /// The restore source. Written with SQLite's backup API, so it is one

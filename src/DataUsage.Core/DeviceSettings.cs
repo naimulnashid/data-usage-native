@@ -27,6 +27,38 @@ public sealed class DeviceSettings
     /// </summary>
     public Android.InboxSettings? Inbox { get; set; }
 
+    /// <summary>
+    /// The folder of the working database when it is not <c>live\</c> in the
+    /// data folder, so a sync client need not see it. Kept here, with the
+    /// history, so a reinstall after a reset finds it. Set by
+    /// <see cref="Data.LiveFolder.Move"/>.
+    /// </summary>
+    public string? LiveDir { get; set; }
+
+    /// <summary>
+    /// <see cref="LiveDir"/> alone, read strictly: an unreadable file throws
+    /// rather than passing for "not set". Retried, since a sync client can hold
+    /// the file for a moment.
+    /// </summary>
+    internal static string? LiveDirOf(string dataDir)
+    {
+        var path = AppPaths.SettingsPath(dataDir);
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                if (!File.Exists(path)) return null;
+                var dir = JsonSerializer.Deserialize<DeviceSettings>(File.ReadAllText(path), Options)?.LiveDir;
+                return string.IsNullOrWhiteSpace(dir) ? null : Path.GetFullPath(dir.Trim());
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+            {
+                if (attempt == 5) throw new IOException($"{path} could not be read, so the database's folder is unknown: {ex.Message}", ex);
+                Thread.Sleep(100);
+            }
+        }
+    }
+
     public string Label => string.IsNullOrWhiteSpace(DeviceLabel) ? Environment.MachineName : DeviceLabel.Trim();
 
     public string? Split => string.IsNullOrWhiteSpace(SplitApp) ? null : SplitApp.Trim();

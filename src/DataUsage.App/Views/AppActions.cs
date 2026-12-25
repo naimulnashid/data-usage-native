@@ -150,7 +150,7 @@ public static class AppActions
     private static Microsoft.Data.Sqlite.SqliteConnection OpenForWrite(PageContext ctx)
     {
         var dir = ctx.State.DataDir ?? throw new InvalidOperationException("no data folder");
-        return UsageDb.Open(AppPaths.DatabasePath(dir), AppPaths.ReadLocation().AllowSystemDrive || Environment.GetEnvironmentVariable(AppPaths.DataDirVariable) is { Length: > 0 });
+        return LiveFolder.Open(dir, AppPaths.ReadLocation().AllowSystemDrive || Environment.GetEnvironmentVariable(AppPaths.DataDirVariable) is { Length: > 0 });
     }
 
     private static string ToHex(Windows.UI.Color c) => $"#{c.R:x2}{c.G:x2}{c.B:x2}";

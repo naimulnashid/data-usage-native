@@ -174,6 +174,7 @@ public static class UsageDb
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(backupPath))!);
+            if (Shorter(conn, backupPath) is { } why) return "failed: kept the existing backup, " + why;
             var tmp = backupPath + ".tmp";
             if (File.Exists(tmp)) File.Delete(tmp);
             using (var dest = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = tmp, Pooling = false }.ToString()))
@@ -189,6 +190,36 @@ public static class UsageDb
         catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
         {
             return "failed: " + ex.Message;
+        }
+    }
+
+    /// <summary>
+    /// Why this database must not replace that backup, or null when it may.
+    /// History only grows, so one holding far fewer rows is a fresh start, not
+    /// a newer copy. A tenth is slack; a phone merge can halve a phone's rows,
+    /// so for those only losing all of them counts.
+    /// </summary>
+    private static string? Shorter(SqliteConnection conn, string backupPath)
+    {
+        if (!File.Exists(backupPath)) return null;
+        static long Count(SqliteConnection c, string table)
+        {
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = $"SELECT COUNT(*) FROM {table}";
+            return (long)cmd.ExecuteScalar()!;
+        }
+        try
+        {
+            using var old = OpenRead(backupPath);
+            long had = Count(old, "usage_records"), has = Count(conn, "usage_records");
+            if (has < had * 0.9) return $"which holds {had} usage rows against {has} here";
+            long phones = Count(old, "android_usage_records");
+            return phones > 0 && Count(conn, "android_usage_records") == 0 ? $"which holds {phones} phone rows against none here" : null;
+        }
+        catch (SqliteException)
+        {
+            // Unreadable, or from before the phones' tables: nothing to protect.
+            return null;
         }
     }
 
