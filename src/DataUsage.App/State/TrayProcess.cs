@@ -274,8 +274,8 @@ public sealed class TrayProcess : IDisposable
             var queries = _queries;
             var (sync, latest) = await Task.Run(() =>
             {
-                if (queries is null || !queries.DatabaseExists) return ((SyncData?)null, ((string?)null, Totals.Empty));
-                return (queries.Sync(10), queries.Latest());
+                if (queries is null || !queries.DatabaseExists) return ((RunHealth?)null, ((string?)null, Totals.Empty));
+                return (queries.Runs(), queries.Latest());
             });
             _tray.ShowStatus(StatusLine(latest, sync?.ConsecutiveFailures ?? 0));
             // Afresh: CheckHealth may save, and must not write back a zoom or
@@ -298,10 +298,10 @@ public sealed class TrayProcess : IDisposable
     /// hourly; three hours without a success is a laptop that slept - the task
     /// catches up on waking - so a stall is called at six.
     /// </summary>
-    private void CheckHealth(SyncData? sync)
+    private void CheckHealth(RunHealth? sync)
     {
         if (!_settings.NotifyProblems || sync is null) return;
-        var newest = sync.Runs.FirstOrDefault();
+        var newest = sync.Newest;
         if (newest is { Status: "failed" } && newest.Id > _settings.NotifiedFailureId)
         {
             _settings.NotifiedFailureId = newest.Id;

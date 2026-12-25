@@ -85,7 +85,18 @@ public partial class App : Application
 
         Hello();
         _window.OpenMaximized();
-        _ = _state.ReloadAsync();
+        _ = FirstLoadAsync(_state, _window);
+    }
+
+    /// <summary>
+    /// The first read draws the page, through Changed. When it could not (the
+    /// drive is gone, a write in the way), the page is asked for anyway, so it
+    /// says why instead of showing its skeleton for good.
+    /// </summary>
+    private static async Task FirstLoadAsync(AppState state, MainWindow window)
+    {
+        await state.ReloadAsync();
+        if (state.Version == 0) window.BuildPage();
     }
 
     /// <summary>Tells the tray this window exists. No tray: a window on its own.</summary>

@@ -265,6 +265,22 @@ public class PhoneTests
         }
     }
 
+    [Fact]
+    public void TheTraysRunHealthIsSyncStatuss()
+    {
+        using var t = new TestDb();
+        var q = new UsageQueries(t.Path_);
+        Assert.Equal(new RunHealth(null, null, null, 0), q.Runs());
+        UsageDb.FinishRun(t.Conn, UsageDb.StartRun(t.Conn, SrumFields.IsoUtc(DateTime.UtcNow.AddHours(-7))), new SyncResult { Status = "success" });
+        UsageDb.RecordFailure(t.Conn, "no snapshot", 5);
+        UsageDb.RecordFailure(t.Conn, "no snapshot again", 5);
+        var (tray, page) = (q.Runs(), q.Sync());
+        Assert.Equal((page.Runs[0], page.LastSuccess, 2L), (tray.Newest, tray.LastSuccess, tray.ConsecutiveFailures));
+        Assert.Equal(page.ConsecutiveFailures, tray.ConsecutiveFailures);
+        Assert.Equal(page.HoursSinceSuccess!.Value, tray.HoursSinceSuccess!.Value, 0.01);
+        Assert.InRange(tray.HoursSinceSuccess.Value, 6.9, 7.1);
+    }
+
     [Theory]
     [InlineData(70, 0, null)]    // three days is the schedule's slack
     [InlineData(80, 0, false)]   // late: Sync Status says so too, and nothing is lost yet

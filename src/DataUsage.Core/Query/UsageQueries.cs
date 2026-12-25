@@ -462,6 +462,22 @@ public sealed partial class UsageQueries(string databasePath, string? splitApp =
     private static SyncRun ToRun(SqliteDataReader r) => new(
         L(r, 0), r.GetString(1), S(r, 2), r.GetString(3), L(r, 4), L(r, 5), L(r, 6), S(r, 7), S(r, 8), S(r, 9), r.IsDBNull(10) ? null : r.GetInt64(10), S(r, 11));
 
+    private static SyncRun? LastSuccess(SqliteConnection db) =>
+        Rows(db, $"SELECT {RunColumns} FROM sync_log WHERE status = 'success' ORDER BY id DESC LIMIT 1", ToRun).FirstOrDefault();
+
+    private static long Failures(SqliteConnection db) =>
+        (long)(Scalar(db, "SELECT COUNT(*) FROM sync_log WHERE status = 'failed' AND id > (SELECT COALESCE(MAX(id), 0) FROM sync_log WHERE status = 'success')") ?? 0L);
+
+    private static double? HoursSince(SyncRun? run) =>
+        run is not null && Format.TryInstant(run.StartedAt, out var at) ? (DateTime.UtcNow - at).TotalHours : null;
+
+    /// <summary>The newest collection, the last good one and how many have failed in a row, without <see cref="Sync"/>'s totals over all history.</summary>
+    public RunHealth Runs() => With(db =>
+    {
+        var last = LastSuccess(db);
+        return new RunHealth(Rows(db, $"SELECT {RunColumns} FROM sync_log ORDER BY id DESC LIMIT 1", ToRun).FirstOrDefault(), last, HoursSince(last), Failures(db));
+    });
+
     /// <summary>
     /// Run history, one page at a time. <c>LastSuccess</c> and
     /// <c>ConsecutiveFailures</c> are queried across the WHOLE table, never
@@ -471,17 +487,17 @@ public sealed partial class UsageQueries(string databasePath, string? splitApp =
     {
         var runs = Rows(db, $"SELECT {RunColumns} FROM sync_log ORDER BY id DESC LIMIT $p0 OFFSET $p1", ToRun, limit, offset);
         var totalRuns = (long)(Scalar(db, "SELECT COUNT(*) FROM sync_log") ?? 0L);
-        var lastSuccess = Rows(db, $"SELECT {RunColumns} FROM sync_log WHERE status = 'success' ORDER BY id DESC LIMIT 1", ToRun).FirstOrDefault();
+        var lastSuccess = LastSuccess(db);
 
         // A run left 'running' for over an hour did not finish.
         runs = runs.Select(r => r.Status == "running" && Format.TryInstant(r.StartedAt, out var t) && DateTime.UtcNow - t > TimeSpan.FromHours(1) ? r with { Status = "interrupted" } : r).ToList();
 
         // One failed run is noise; three in a row means the schedule is broken.
-        var failures = (long)(Scalar(db, "SELECT COUNT(*) FROM sync_log WHERE status = 'failed' AND id > (SELECT COALESCE(MAX(id), 0) FROM sync_log WHERE status = 'success')") ?? 0L);
+        var failures = Failures(db);
         var totalRows = (long)(Scalar(db, "SELECT COUNT(*) FROM usage_records") ?? 0L);
         var cov = Rows(db, "SELECT MIN(local_date), MAX(local_date), COUNT(DISTINCT local_date) FROM usage_records", r => (S(r, 0), S(r, 1), (int)L(r, 2))).First();
 
-        double? hours = lastSuccess is not null && Format.TryInstant(lastSuccess.StartedAt, out var ls) ? (DateTime.UtcNow - ls).TotalHours : null;
+        var hours = HoursSince(lastSuccess);
         var since = RecentErrors.Since(DateTime.UtcNow);
         var errors = new RecentErrors(
             Rows(db, "SELECT started_at, error FROM sync_log WHERE error IS NOT NULL AND started_at >= $p0 ORDER BY id DESC LIMIT $p1", r => (r.GetString(0), r.GetString(1)), since, RecentErrors.Max),

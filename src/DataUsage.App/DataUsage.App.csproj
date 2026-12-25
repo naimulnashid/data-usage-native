@@ -55,6 +55,14 @@
     <DebugType>none</DebugType>
   </PropertyGroup>
 
+  <!-- What only a debugger or a crash dump reads, ~6 MB. -->
+  <Target Name="DropDebuggerFiles" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(Configuration)' == 'Release'">
+    <ItemGroup>
+      <_DebuggerFile Include="@(ResolvedFileToPublish)" Condition="'%(Filename)' == 'createdump' Or '%(Filename)' == 'mscordbi' Or $([System.String]::Copy('%(Filename)').StartsWith('mscordaccore')) Or $([System.String]::Copy('%(Filename)').StartsWith('Microsoft.DiaSymReader.Native'))" />
+      <ResolvedFileToPublish Remove="@(_DebuggerFile)" />
+    </ItemGroup>
+  </Target>
+
   <Target Name="DropSymbolsFromPublish" AfterTargets="Publish">
     <ItemGroup>
       <_PublishedSymbols Include="$(PublishDir)**\*.pdb" />

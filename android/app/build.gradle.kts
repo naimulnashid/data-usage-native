@@ -62,8 +62,8 @@ android {
         // check will name anything else.
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "1.8.0"
+        versionCode = 14
+        versionName = "1.8.1"
     }
 
     // BuildConfig is off by default from AGP 8; Uploader reports the app
@@ -86,7 +86,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 drops the unused library code, nine tenths of the APK.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // The published APK is a release build under a key kept off C:.
             // Debug builds use ~/.android/debug.keystore, which is on C: and
             // dies with a Windows reset -- after which no build could update a
