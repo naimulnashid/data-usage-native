@@ -1,0 +1,50 @@
+---
+import Icon, { type IconName } from './Icon.astro';
+
+const features: { icon: IconName; title: string; text: string }[] = [
+  { icon: 'database', title: 'History that stays', text: 'Every hour into a database on another drive, with a consistent backup beside it.' },
+  { icon: 'copyCheck', title: 'Counts each byte once', text: "Windows' total row is never added to the apps' rows, and a re-run inserts nothing." },
+  { icon: 'tag', title: 'Names Windows shows', text: 'Install paths, store package versions and services fold into one app each.' },
+  { icon: 'merge', title: 'Your own grouping', text: 'Rename, recolour, hide or merge any app; it is stored with the history.' },
+  { icon: 'wifi', title: 'Where it went', text: 'Wi-Fi against wired, every network on a ring, named as the PC sees them.' },
+  { icon: 'layoutGrid', title: 'Table or grid', text: 'Every app in a sortable table, or as cards with its logo large, with a search.' },
+  { icon: 'smartphone', title: 'Phones too', text: 'Each phone gets the same pages, with tethering kept out of its totals.' },
+  { icon: 'monitor', title: 'Quiet in the tray', text: "The latest day's traffic in its tooltip, and an alert if collection ever stops." },
+];
+---
+
+<section class="section" id="features" aria-labelledby="features-title">
+  <div class="container">
+    <div class="section-head">
+      <h2 id="features-title">Windows' own numbers, kept.</h2>
+      <p class="lead">It reads what Windows and Android already record, and keeps every day.</p>
+    </div>
+    <ul class="grid features">
+      {
+        features.map((f) => (
+          <li class="card">
+            <span class="icon-tile"><Icon name={f.icon} /></span>
+            <h3>{f.title}</h3>
+            <p class="muted" set:html={f.text} />
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>
+
+<style>
+  .features {
+    --col-min: 280px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .features h3 {
+    margin-bottom: 6px;
+  }
+
+  .features p {
+    font-size: var(--fs-body);
+  }
+</style>

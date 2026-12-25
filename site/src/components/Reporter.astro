@@ -1,0 +1,163 @@
+---
+/**
+ * The Android half's own app (android/ in this repository). Its
+ * screenshots come from an emulator, with invented settings. Each is
+ * there dark and light, and the page's theme picks one.
+ */
+import { getImage } from 'astro:assets';
+import Icon, { type IconName } from './Icon.astro';
+import { screenshot } from '../lib/screenshots';
+import { LINKS } from '../lib/site';
+
+const points: { icon: IconName; text: string }[] = [
+  { icon: 'history', text: 'Sends the roughly 90 days Android already holds on its first sync, then adds to them every 6 hours, on Wi-Fi unless you allow mobile data.' },
+  { icon: 'lock', text: 'Reports from any network, through your own cloud inbox on a free Supabase project. The inbox cannot read what it holds: only your PC can.' },
+  { icon: 'shield', text: 'Keeps no usage on the phone, and alerts you after a week without a sync.' },
+  { icon: 'smartphone', text: 'Android 8.0 or newer, no root. Under 1 MB, with no dependencies.' },
+];
+
+const shots = [
+  {
+    name: 'android-reporter-setup',
+    caption: 'First launch',
+    alt: "Data Usage Reporter on first launch: not set up yet, a Grant usage access button, and the fields for the PC's address and token",
+  },
+  {
+    name: 'android-reporter-status',
+    caption: 'Syncing on its own',
+    alt: 'Data Usage Reporter working: synced 12 minutes ago, sending to the cloud inbox every 6 hours on Wi-Fi only, with a Sync now button',
+  },
+  {
+    name: 'android-reporter-inbox',
+    caption: 'With the cloud inbox',
+    alt: "Data Usage Reporter's lower half: the cloud inbox on with the PC's key, the PC's address folded to one line, the background sync interval from 1 hour to daily, the mobile data switch, and Full resync",
+  },
+];
+const sizes = '(min-width: 1480px) 260px, (min-width: 900px) 19vw, 30vw';
+const images = await Promise.all(
+  shots.map(async (s) => {
+    const { dark, light } = screenshot(s.name);
+    const [d, l] = await Promise.all(
+      [dark, light].map((src) => getImage({ src, widths: [240, 360, 540, 800], sizes, format: 'webp', quality: 86 })),
+    );
+    return { ...s, themes: [{ theme: 'dark', image: d }, { theme: 'light', image: l }] };
+  }),
+);
+---
+
+<section class="section" id="phone-app" data-device="android" aria-labelledby="phone-app-title">
+  <div class="container reporter">
+    <div class="copy">
+      <h2 id="phone-app-title">Data Usage Reporter, for Android.</h2>
+      <p class="lead">Only an app on the phone can read its per-app traffic. This small one reads it and sends it to your PC.</p>
+      <ul>{points.map((p) => <li><Icon name={p.icon} /><span>{p.text}</span></li>)}</ul>
+      <div class="buttons">
+        <a class="button button-primary" href={LINKS.download}><Icon name="download" /> Get the app</a>
+        <a class="button button-secondary" href={LINKS.phone}><Icon name="arrowRight" /> Phone setup</a>
+      </div>
+    </div>
+
+    <div class="phones">
+      {
+        images.map((s) => (
+          <figure>
+            {s.themes.map(({ theme, image }) => (
+              <img
+                class={`shot-${theme}`}
+                src={image.src}
+                srcset={image.srcSet.attribute}
+                sizes={sizes}
+                width={1080}
+                height={2424}
+                alt={s.alt}
+                loading="lazy"
+                decoding="async"
+              />
+            ))}
+            <figcaption>{s.caption}</figcaption>
+          </figure>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .reporter {
+    display: grid;
+    gap: 36px;
+  }
+
+  @media (min-width: 900px) {
+    .reporter {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+      gap: 48px;
+      align-items: center;
+    }
+  }
+
+  h2 {
+    /* A display size, as in every section head. */
+    font-size: clamp(1.9rem, 4vw, 2.6rem);
+    font-weight: 650;
+    letter-spacing: -0.03em;
+  }
+
+  ul {
+    display: grid;
+    gap: 14px;
+    margin: 24px 0 28px;
+    padding: 0;
+    list-style: none;
+    color: var(--text-dim);
+  }
+
+  li {
+    display: flex;
+    gap: 12px;
+  }
+
+  li :global(svg) {
+    width: 19px;
+    height: 19px;
+    flex: none;
+    margin-top: 4px;
+    color: var(--accent-bright);
+  }
+
+  .phones {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(12px, 1.6vw, 24px);
+  }
+
+  .phones img {
+    display: block;
+    width: 100%;
+    height: auto;
+    /* A bezel: the status bar's clock would touch the rounded corner. */
+    padding: clamp(5px, 0.6vw, 9px);
+    border: 1px solid var(--border-strong);
+    border-radius: clamp(16px, 2vw, 30px);
+    background: #000000;
+    box-shadow: var(--shadow-pop);
+  }
+
+  /* Lazy and not displayed, so the other theme's image is never fetched. */
+  .phones .shot-light,
+  :global([data-theme='light']) .phones .shot-dark {
+    display: none;
+  }
+
+  :global([data-theme='light']) .phones .shot-light {
+    display: block;
+    background: #e6e6ea;
+  }
+
+  figcaption {
+    margin-top: 12px;
+    text-align: center;
+    color: var(--text-dim);
+    font-size: var(--fs-small);
+  }
+</style>

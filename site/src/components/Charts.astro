@@ -1,0 +1,131 @@
+---
+/**
+ * Every chart in the app, drawn live by scripts/charts.js from a fixed
+ * seed: the same on every load, and nobody's usage. The ids are where the
+ * script draws; each card names the pages the chart is on.
+ */
+import '../styles/charts.css';
+import Icon from './Icon.astro';
+
+const ranges = [
+  ['7', '7d'],
+  ['30', '30d'],
+  ['90', '90d'],
+  ['all', 'All'],
+];
+---
+
+<section class="section" id="charts" data-device="windows" aria-labelledby="charts-title">
+  <div class="container">
+    <div class="section-head">
+      <h2 id="charts-title">Every chart in the app, live.</h2>
+      <p class="lead"><Icon name="pointer" class="inline-icon" /> Hover, sort and switch device. Every number is invented.</p>
+    </div>
+    <div class="seg-bar" id="device-bar">
+      <div class="seg" id="device-seg" role="radiogroup" aria-label="Device">
+        <button role="radio" aria-checked="true" data-device="windows"><Icon name="laptop" />PC</button>
+        <button role="radio" aria-checked="false" data-device="android"><Icon name="smartphone" />Phone</button>
+      </div>
+    </div>
+
+    <div class="gallery" id="gallery" data-device="windows">
+      <article class="viz">
+        <header><h3>Headline totals</h3><span class="where">Overview · App detail</span></header>
+        <div class="stats" id="v-stats"></div>
+      </article>
+
+      <article class="viz">
+        <header><h3>Trend</h3><span class="where">Overview</span></header>
+        <p>A point marks each day above 2.5 times the average, in the line's own colour. The line never breaks: a day never collected sits at zero, and its tooltip says so.</p>
+        <div class="chart" id="v-trend"></div>
+      </article>
+
+      <article class="viz">
+        <header><h3>Activity</h3><span class="where">Overview · App detail · Activity page</span></header>
+        <p>Outlined cells were never collected, which is different from a quiet day. <b>Expand</b> opens the full history in 26-week blocks, on one colour scale.</p>
+        <div class="chart" id="v-heat"></div>
+      </article>
+
+      <article class="viz">
+        <header><h3>Hour of day</h3><span class="where">Overview · App detail</span></header>
+        <p>Local time, summed over all history. A phone reports in Android's two-hour buckets.</p>
+        <div class="chart" id="v-hour"></div>
+      </article>
+
+      <div class="pair">
+        <article class="viz">
+          <header><h3>By day of week</h3><span class="where">Overview · App detail</span></header>
+          <div class="viz-bar">
+            <p>The average day, never a total: a range can hold five Mondays and four Sundays.</p>
+            <label class="range"><Icon name="clock" /><span class="visually-hidden">Range</span>
+              <select id="r-week">{ranges.map(([v, l]) => <option value={v} selected={v === '30'}>{l}</option>)}</select><Icon name="chevronDown" class="chevron" />
+            </label>
+          </div>
+          <div class="chart" id="v-week"></div>
+        </article>
+
+        <article class="viz">
+          <header><h3>By month</h3><span class="where">Overview · App detail</span></header>
+          <div class="viz-bar">
+            <p>The average day of each of the last twelve months, over the days collected.</p>
+            <div class="callout" id="month-callout"></div>
+          </div>
+          <div class="chart" id="v-month"></div>
+        </article>
+      </div>
+
+      <article class="viz">
+        <header>
+          <h3>Daily by app</h3>
+          <span class="where">Overview</span>
+        </header>
+        <div class="viz-bar">
+          <p>Each range ranks its own top eight. Apps keep their brand colour, held inside a lightness band so pale brands stay visible in both themes.</p>
+          <label class="range"><Icon name="clock" /><span class="visually-hidden">Range</span>
+            <select id="r-stack">{ranges.map(([v, l]) => <option value={v} selected={v === '30'}>{l}</option>)}</select><Icon name="chevronDown" class="chevron" />
+          </label>
+        </div>
+        <div class="chart" id="v-stack"></div>
+        <div class="legend" id="v-stack-legend"></div>
+      </article>
+
+      <article class="viz" id="split-card">
+        <header><h3>One app vs everything else</h3><span class="where">PC overview, optional</span></header>
+        <p>Pick one heavy app under <b>This PC…</b> in the settings menu, and everything else reads at its own scale.</p>
+        <div id="v-split"></div>
+      </article>
+
+      <article class="viz">
+        <header><h3>Where it went</h3><span class="where">Overview</span></header>
+        <p>The app learns network names by watching which one the PC is on, and draws them as a ring. A phone shows Wi-Fi against mobile data.</p>
+        <div id="v-where"></div>
+      </article>
+
+      <article class="viz">
+        <header><h3>Top 10</h3><span class="where">By App</span></header>
+        <p>Each bar is one app in its own colour: download first, then upload in a quieter tint of it.</p>
+        <div class="chart" id="v-top"></div>
+      </article>
+
+      <article class="viz">
+        <header><h3>Apps</h3><span class="where">By App</span></header>
+        <p>Every app as a table or a grid of cards. In the table, click a header to sort, again to reverse.</p>
+        <div id="v-table"></div>
+      </article>
+
+      <article class="viz">
+        <header><h3>Daily usage</h3><span class="where">App detail</span></header>
+        <div class="viz-bar">
+          <p id="appday-sub">The heaviest day of the range sits in the subtitle.</p>
+          <label class="range"><Icon name="clock" /><span class="visually-hidden">Range</span>
+            <select id="r-appday">{ranges.map(([v, l]) => <option value={v} selected={v === '30'}>{l}</option>)}</select><Icon name="chevronDown" class="chevron" />
+          </label>
+        </div>
+        <div class="chart" id="v-appday"></div>
+      </article>
+    </div>
+  </div>
+  <div class="tip" id="tip" role="status" aria-live="polite" hidden></div>
+</section>
+
+<script src="../scripts/charts.js"></script>

@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/naimulnashid/data-usage-native/actions/workflows/ci.yml/badge.svg)](https://github.com/naimulnashid/data-usage-native/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/naimulnashid/data-usage-native)](https://github.com/naimulnashid/data-usage-native/releases/latest)
+[![Website](https://img.shields.io/badge/website-live-2F80ED)](https://data-usage-native-site.vercel.app/)
 [![MIT license](https://img.shields.io/github/license/naimulnashid/data-usage-native)](LICENSE)
 
 A native Windows app that keeps a **permanent history of how much data each
@@ -17,10 +18,14 @@ own per-app usage here through an encrypted cloud inbox.
 
 > **Status:** in active development, built for my own setup. Updates can change the database format, so back up the data folder before updating. It needs administrator approval once for its scheduled tasks, and a data folder off the Windows drive (by default `D:\PersistentData\data-usage-native`).
 
-## Screenshots
+## Tour and screenshots
+
+[![Watch the tour: the overview with all-time, 30-day, 7-day and today's totals above the daily trend, under a play button](docs/tour.webp)](https://data-usage-native-site.vercel.app/#tour)
+
+**[Watch the tour](https://data-usage-native-site.vercel.app/#tour)** (1:51, narrated, with captions).
 
 Every page, top to bottom, in the dark theme and the light one. **Every number
-is invented**: the history comes from `datausage demo-data`, and the pictures
+is invented**, as in the tour: the history comes from `datausage demo-data`, and the pictures
 from `scripts\Capture-Views.ps1` (see [Development](#development)). Each image
 follows your GitHub theme.
 

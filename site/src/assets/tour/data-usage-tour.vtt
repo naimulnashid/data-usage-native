@@ -1,0 +1,103 @@
+WEBVTT
+
+00:00.299 --> 00:03.704
+Your PC keeps track of how much data every app uses,
+
+00:03.850 --> 00:06.902
+but after a month or two, it starts to forget.
+
+00:07.229 --> 00:11.070
+And if you ever reset Windows, all of that history disappears.
+
+00:11.490 --> 00:16.390
+That's why there's Data Usage, a native Windows app that remembers it all for you.
+
+00:16.966 --> 00:19.545
+Open it, and the whole picture is right there:
+
+00:19.755 --> 00:22.532
+how much you've used, how it changes from day to day,
+
+00:22.630 --> 00:25.086
+and which days were unusually heavy.
+
+00:25.538 --> 00:27.552
+Look back over the last six months,
+
+00:27.572 --> 00:32.918
+and your habits start to show, right down to the hour when you use the most.
+
+00:33.395 --> 00:35.484
+So what's actually using all that data?
+
+00:35.645 --> 00:37.466
+Your top ten apps are ranked for you,
+
+00:37.528 --> 00:40.160
+with downloads and uploads shown separately.
+
+00:40.425 --> 00:42.999
+Pick any one of them, and you can trace it day by day,
+
+00:43.019 --> 00:46.055
+and even see which Wi-Fi network it was on.
+
+00:46.490 --> 00:51.008
+And if the list gets crowded, you can merge apps that belong together,
+
+00:51.198 --> 00:52.843
+or hide the ones you don't care about,
+
+00:53.020 --> 00:54.600
+without changing your totals.
+
+00:55.061 --> 00:57.310
+It doesn't stop at your PC, either.
+
+00:57.691 --> 01:01.141
+Add your Android phone, and it gets pages of its own,
+
+01:01.161 --> 01:03.791
+with Wi-Fi and mobile data kept apart.
+
+01:04.181 --> 01:07.428
+Everything the phone sends is encrypted from end to end,
+
+01:07.448 --> 01:09.891
+so only your PC can read it.
+
+01:10.538 --> 01:15.368
+Meanwhile, your latest usage is saved to another drive every hour.
+
+01:15.708 --> 01:18.852
+That way, even if you do reset Windows one day,
+
+01:18.872 --> 01:20.938
+your history will still be there.
+
+01:21.490 --> 01:24.904
+The rest of the time, it sits quietly in your tray,
+
+01:25.250 --> 01:29.778
+shows you today's total, and lets you know if it ever stops collecting.
+
+01:30.190 --> 01:32.530
+You can switch between dark and light,
+
+01:32.780 --> 01:35.590
+and zoom in whenever you want a closer look.
+
+01:36.014 --> 01:38.532
+There's no account and no telemetry,
+
+01:38.642 --> 01:41.351
+and your history stays on your own PC.
+
+01:41.464 --> 01:44.854
+It's free, open source, and MIT licensed.
+
+01:44.944 --> 01:45.974
+Data Usage.
+
+01:46.204 --> 01:47.874
+Know where every gigabyte goes.

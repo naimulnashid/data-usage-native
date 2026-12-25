@@ -1,0 +1,250 @@
+---
+import Icon, { type IconName } from './Icon.astro';
+
+const devices: { key: string; icon: IconName; name: string; reads: string; items: string[] }[] = [
+  {
+    key: 'windows',
+    icon: 'laptop',
+    name: 'A Windows PC',
+    reads: 'Every hour, from SRUM: the database behind Windows\' own Data usage page.',
+    items: ['Per app, per network, per hour', 'Wi-Fi network names learned as it runs', 'Windows 10 (2004 or later) or 11'],
+  },
+  {
+    key: 'android',
+    icon: 'smartphone',
+    name: 'Android phones',
+    reads: 'Every 6 hours on unmetered networks, from <a href="#phone-app">Data Usage Reporter</a>, its own small app.',
+    items: ['Per app, Wi-Fi and mobile data', 'Any number of phones, each its own page', 'Android 8.0 or newer'],
+  },
+];
+
+// A year, ending today: where each label and its line sit along the bars.
+const ticks = [
+  { at: 0, label: '12 months ago' },
+  { at: 25, label: '9 months' },
+  { at: 50, label: '6 months' },
+  { at: 75, label: '3 months' },
+  { at: 100, label: 'Today' },
+];
+---
+
+<section class="section" id="devices" aria-labelledby="devices-title">
+  <div class="container">
+    <div class="section-head">
+      <h2 id="devices-title">Both already count it. Neither keeps it.</h2>
+      <p class="lead">Windows forgets after a month or two and loses it all in a reset; Android keeps about 90 days. This keeps everything since it was installed.</p>
+    </div>
+
+    <div class="devices">
+      {
+        devices.map((d) => (
+          <article class="card device" data-device={d.key}>
+            <span class="icon-tile"><Icon name={d.icon} /></span>
+            <h3>{d.name}</h3>
+            <p class="muted" set:html={d.reads} />
+            <ul>{d.items.map((item) => <li><Icon name="check" />{item}</li>)}</ul>
+          </article>
+        ))
+      }
+    </div>
+
+    <div class="glow retention" role="figure" aria-label="How much history each source keeps">
+      <div class="ret-head">
+        <span class="ret-title">How much history survives</span>
+      </div>
+      <div class="ret-row ret-scale" aria-hidden="true">
+        <span></span>
+        <div class="ret-ticks">
+          {ticks.map((t) => <span style={`left:${t.at}%`}>{t.label}</span>)}
+        </div>
+      </div>
+      <div class="ret-row">
+        <div class="ret-label">Windows Settings<small>rolling 30 to 60 days</small></div>
+        <div class="ret-track"><span class="ret-fill ret-win" style="left:84%;width:16%"></span></div>
+      </div>
+      <div class="ret-row">
+        <div class="ret-label">After a Windows reset<small>the database is on C:</small></div>
+        <div class="ret-track"><span class="ret-empty">nothing</span><span class="ret-reset" style="left:96%"><b>Reset</b></span></div>
+      </div>
+      <div class="ret-row">
+        <div class="ret-label">Android<small>about 90 days</small></div>
+        <div class="ret-track"><span class="ret-fill ret-and" style="left:75%;width:25%"></span></div>
+      </div>
+      <div class="ret-row">
+        <div class="ret-label strong">Data Usage<small>everything since it was installed</small></div>
+        <div class="ret-track"><span class="ret-fill ret-us" style="left:0;width:100%"></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .devices {
+    display: grid;
+    gap: var(--gap-grid);
+  }
+
+  @media (min-width: 860px) {
+    .devices {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .device {
+    border-top: 3px solid var(--accent);
+  }
+
+  .device h3 {
+    margin-bottom: 6px;
+  }
+
+  .device ul {
+    display: grid;
+    gap: 8px;
+    margin: 16px 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--text-dim);
+    font-size: var(--fs-small);
+  }
+
+  .device li {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .device li :global(svg) {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    color: var(--accent-bright);
+  }
+
+  .retention {
+    margin-top: var(--gap-grid);
+    padding: var(--pad-card);
+  }
+
+  .ret-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .ret-title {
+    font-weight: 600;
+  }
+
+  .ret-ticks {
+    position: relative;
+    height: 1.5em;
+    color: var(--text-faint);
+    font-size: var(--fs-caption);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ret-ticks span {
+    position: absolute;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+
+  .ret-ticks span:first-child {
+    transform: none;
+  }
+
+  .ret-ticks span:last-child {
+    transform: translateX(-100%);
+  }
+
+  .ret-row {
+    display: grid;
+    grid-template-columns: minmax(150px, 230px) 1fr;
+    align-items: center;
+    gap: 16px;
+    padding: 9px 0;
+  }
+
+  .ret-label {
+    font-size: var(--fs-small);
+  }
+
+  .ret-label small {
+    display: block;
+    color: var(--text-faint);
+    font-size: var(--fs-caption);
+  }
+
+  .ret-label.strong {
+    font-weight: 600;
+  }
+
+  .ret-track {
+    position: relative;
+    height: 12px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-inset);
+    border: 1px solid var(--border);
+  }
+
+  /* The quarters of the year, under the bars. */
+  .ret-track::before {
+    content: '';
+    position: absolute;
+    inset: -5px 0;
+    background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), var(--border-strong) calc(25% - 1px) 25%);
+    clip-path: inset(0 2px 0 0);
+  }
+
+  .ret-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: var(--radius-pill);
+  }
+
+  .ret-win {
+    background: color-mix(in srgb, var(--laptop) 55%, transparent);
+  }
+
+  .ret-and {
+    background: color-mix(in srgb, var(--phone) 55%, transparent);
+  }
+
+  .ret-us {
+    background: linear-gradient(90deg, var(--laptop), var(--laptop-bright));
+  }
+
+  .ret-empty {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-faint);
+    font-size: var(--fs-caption);
+  }
+
+  .ret-reset {
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    width: 2px;
+    background: var(--danger);
+  }
+
+  .ret-reset b {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 0 6px;
+    background: var(--surface);
+    color: var(--danger);
+    font-size: var(--fs-caption);
+    font-weight: 600;
+    line-height: 1.5;
+  }
+</style>
