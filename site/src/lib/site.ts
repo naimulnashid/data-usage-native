@@ -12,6 +12,7 @@ const file = (path: string) => `${REPO}/blob/main/${path}`;
 
 export const SITE = {
   name: 'Data Usage',
+  // The headline of a shared link; the browser tab shows the name alone.
   title: 'Data Usage for Windows: per-app data usage, kept for good',
   description:
     'A native Windows app that keeps a permanent history of how much data each app uses, ' +
