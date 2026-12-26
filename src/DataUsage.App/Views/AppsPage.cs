@@ -263,6 +263,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
         Ui.SetTip(box, "Sort by");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, "Sort by");
         OnyxCursor.Hand(box);
+        Ui.Options(box);
         box.SelectionChanged += (_, _) =>
         {
             if (box.SelectedIndex < 0 || Sorts[box.SelectedIndex].Key == _sort) return;
