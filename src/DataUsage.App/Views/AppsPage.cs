@@ -257,21 +257,14 @@ public sealed class AppsPage(PageContext ctx) : IPage
             _refreshList?.Invoke();
         };
 
-        var box = new ComboBox { FontFamily = OnyxFonts.Sans, FontSize = OnyxText.Size(TextStyle.Small), MinWidth = 124, VerticalAlignment = VerticalAlignment.Stretch, CornerRadius = new CornerRadius(OnyxMetrics.RadiusSm), BorderBrush = OnyxTheme.BorderStrongBrush };
-        foreach (var (_, label) in Sorts) box.Items.Add(label);
-        box.SelectedIndex = Array.FindIndex(Sorts, s => s.Key == _sort);
-        Ui.SetTip(box, "Sort by");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, "Sort by");
-        OnyxCursor.Hand(box);
-        Ui.Options(box);
-        box.SelectionChanged += (_, _) =>
+        var box = new OnyxPicker("Sort by", [.. Sorts.Select(s => s.Label)], Array.FindIndex(Sorts, s => s.Key == _sort), i =>
         {
-            if (box.SelectedIndex < 0 || Sorts[box.SelectedIndex].Key == _sort) return;
-            _sort = Sorts[box.SelectedIndex].Key;
+            _sort = Sorts[i].Key;
             _asc = _sort == "name";
             Mark();
             _refreshList?.Invoke();
-        };
+        }) { VerticalAlignment = VerticalAlignment.Stretch };
+        Ui.SetTip(box, "Sort by");
         Microsoft.UI.Xaml.Controls.Grid.SetColumn(box, 1);
         Microsoft.UI.Xaml.Controls.Grid.SetColumn(turn, 2);
         row.Children.Add(box);
