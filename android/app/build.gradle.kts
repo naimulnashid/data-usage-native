@@ -135,4 +135,7 @@ kotlin {
   Same reasoning that put node:sqlite in the dashboard instead of
   better-sqlite3.
 */
-dependencies { }
+dependencies {
+    // Tests only: nothing of it is in the app.
+    testImplementation("junit:junit:4.13.2")
+}

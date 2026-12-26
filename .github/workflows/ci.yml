@@ -7,6 +7,7 @@ on:
 
 jobs:
   build:
+    needs: phones
     # WinUI 3 and ESENT are Windows-only. One job keeps the minutes down on a
     # private repo (Windows minutes count double).
     runs-on: windows-latest
@@ -16,6 +17,11 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: sealer-golden
+          path: android/app/build/sealer-golden
 
       - name: Build
         run: dotnet build DataUsageNative.slnx -c Release
@@ -39,6 +45,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Build the phone app
+      - name: Test and build the phone app
         working-directory: android
-        run: ./gradlew --no-daemon assembleDebug
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+      # Throwaway envelopes the phone's code sealed, for the PC's tests to open.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sealer-golden
+          path: android/app/build/sealer-golden
+          retention-days: 1

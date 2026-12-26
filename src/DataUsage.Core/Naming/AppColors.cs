@@ -142,20 +142,6 @@ public static class AppColors
 
     // ---- Upload tint --------------------------------------------------------
 
-    /// <summary>
-    /// The upload half of a stacked app bar: same hue, visibly different shade.
-    /// The direction cannot be fixed: near-white brands (Ollama, Cursor,
-    /// OpenCode, X) lightened by the same amount move 2.7-4.6 dE - invisible.
-    /// So a colour above CIE L* 76 is darkened and everything else lightened;
-    /// worst separation over every colour here is 10.1 dE. WCAG contrast was
-    /// tried first and is the wrong metric: it flips saturated reds for nothing.
-    /// </summary>
-    public static string UploadTint(string hex)
-    {
-        if (!TryParse(hex, out var rgb)) return hex;
-        return Lightness(rgb) > 76 ? Blend(rgb, 0.62, 0) : Blend(rgb, 0.72, 255);
-    }
-
     public static bool TryParse(string hex, out (int R, int G, int B) rgb)
     {
         rgb = default;

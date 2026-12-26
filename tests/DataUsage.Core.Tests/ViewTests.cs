@@ -84,14 +84,6 @@ public class ViewTests
     public void BytesAreBinaryUnits(double bytes, string expected) => Assert.Equal(expected, Format.Bytes(bytes));
 
     [Fact]
-    public void UploadTintDarkensNearWhiteAndLightensTheRest()
-    {
-        Assert.Equal("#888888", AppColors.UploadTint("#DCDCDC"));
-        Assert.Equal("#ff4747", AppColors.UploadTint("#FF0000"));
-        Assert.Equal("var(--x)", AppColors.UploadTint("var(--x)"));
-    }
-
-    [Fact]
     public void ColoursAreBrandFirstThenByRank()
     {
         var map = AppColors.Assign(["qBittorrent", "Some App", "Other", "Another"]);
