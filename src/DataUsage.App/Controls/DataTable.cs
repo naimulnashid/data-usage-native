@@ -33,6 +33,14 @@ public sealed class DataTable
     private readonly List<Column> _columns;
     private int _row;
 
+    /// <summary>One row's elements, so it can leave the table and come back.</summary>
+    public sealed class Row
+    {
+        internal List<FrameworkElement> Parts { get; } = [];
+    }
+
+    private readonly List<Row> _rows = [];
+
     public DataTable(IReadOnlyList<Column> columns)
     {
         _columns = columns.ToList();
@@ -120,10 +128,12 @@ public sealed class DataTable
 
     /// <param name="onOpen">What pressing the row anywhere but on its own buttons does; null for a row that goes nowhere.</param>
     /// <param name="onHover">Told when the pointer comes onto the row and when it leaves.</param>
-    public void AddRow(IReadOnlyList<UIElement?> cells, bool separatorAbove = false, Action? onOpen = null, Action<bool>? onHover = null)
+    public Row AddRow(IReadOnlyList<UIElement?> cells, bool separatorAbove = false, Action? onOpen = null, Action<bool>? onHover = null)
     {
         _grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var row = _row++;
+        var made = new Row();
+        _rows.Add(made);
 
         // The hover wash spans the row, behind its cells.
         var wash = new Border
@@ -136,6 +146,7 @@ public sealed class DataTable
         Grid.SetRow(wash, row);
         Grid.SetColumnSpan(wash, _columns.Count);
         _grid.Children.Add(wash);
+        made.Parts.Add(wash);
         // Faint text is too weak on the hover fill, so a lit row steps it up.
         var faint = cells.SelectMany(FaintText).ToList();
         void Lit(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
@@ -188,6 +199,42 @@ public sealed class DataTable
             Grid.SetColumn(content, i);
             Grid.SetRow(content, row);
             _grid.Children.Add(content);
+            made.Parts.Add(content);
+        }
+        return made;
+    }
+
+    /// <summary>A row across every column, with no rule of its own: the buttons between two parts of a list.</summary>
+    public Row AddBand(FrameworkElement content)
+    {
+        _grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var made = new Row();
+        _rows.Add(made);
+        Grid.SetRow(content, _row++);
+        Grid.SetColumnSpan(content, _columns.Count);
+        _grid.Children.Add(content);
+        made.Parts.Add(content);
+        return made;
+    }
+
+    /// <summary>
+    /// Shows exactly these rows, in this order. A row that stays is only
+    /// renumbered, never rebuilt, so nothing in it reloads.
+    /// </summary>
+    public void Place(IReadOnlyList<Row> rows)
+    {
+        foreach (var gone in _rows.Except(rows))
+            foreach (var part in gone.Parts) _grid.Children.Remove(part);
+        var present = _grid.Children.ToHashSet();
+        for (var i = 0; i < rows.Count; i++)
+        {
+            foreach (var part in rows[i].Parts)
+            {
+                Grid.SetRow(part, i + 1);
+                if (present.Contains(part)) continue;
+                if (_columns[Grid.GetColumn(part)].Optional) part.Visibility = _fitted ? Visibility.Collapsed : Visibility.Visible;
+                _grid.Children.Add(part);
+            }
         }
     }
 

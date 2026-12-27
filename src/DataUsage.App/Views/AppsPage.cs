@@ -280,73 +280,99 @@ public sealed class AppsPage(PageContext ctx) : IPage
             redraw();
         });
 
+    /// <summary>
+    /// The list, then the buttons that open more of it. A button changes only
+    /// what it opens or closes: the rows already there stay as they are, and
+    /// the hidden apps open below the buttons.
+    /// </summary>
     private StackPanel List(ByAppData data, bool rise)
     {
-        var listed = _showHidden ? data.Apps.ToList() : data.Apps.Where(a => !a.Hidden).ToList();
+        // What an app may be merged into: every other app, as shown.
+        var candidates = data.Apps.Select(a => (a.Key, a.Name, a.BaseName)).ToList();
+        var body = new StackPanel();
         // A search looks through EVERY app, the folded tail and the hidden ones
         // included: the folding shortens a list read top to bottom, and someone
-        // typing a name already knows which app they want.
+        // typing a name already knows which app they want. The buttons step
+        // aside meanwhile, and come back as they were.
         var words = AppSearch.Words(_query);
-        var searching = words.Length > 0;
-        var visible = searching
-            ? data.Apps.Where(a => AppSearch.Matches(AppSearch.Text(a.Name, a.BaseName, a.Key), words)).ToList()
-            : _expanded ? listed : listed.Where(a => a.Detailed).ToList();
-        IEnumerable<AppRow> ordered = _sort switch
+        if (words.Length > 0)
         {
-            "name" => visible.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase),
-            "sent" => visible.OrderBy(a => a.Sent),
-            "received" => visible.OrderBy(a => a.Received),
-            "rows" => visible.OrderBy(a => a.Rows),
-            _ => visible.OrderBy(a => a.Total),
-        };
-        if (!_asc) ordered = ordered.Reverse();
-        // Hidden apps after all the others whatever the sort (rulebook: ui,
-        // "Hide, do not delete"). OrderBy is stable: each group keeps the order.
-        var rows = ordered.OrderBy(a => a.Hidden).ToList();
-        var candidates = data.Apps.Select(a => (a.Key, a.Name, a.BaseName)).ToList();
-
-        var body = new StackPanel();
-        if (searching && rows.Count == 0)
-        {
-            body.Children.Add(Ui.Text($"No app matches “{_query.Trim()}”", TextStyle.Small, 400, OnyxTheme.TextDimBrush));
+            var found = Ordered(data.Apps.Where(a => AppSearch.Matches(AppSearch.Text(a.Name, a.BaseName, a.Key), words)));
+            if (found.Count == 0)
+            {
+                body.Children.Add(Ui.Text($"No app matches “{_query.Trim()}”", TextStyle.Small, 400, OnyxTheme.TextDimBrush));
+                return body;
+            }
+            var (results, fill) = Rows(null, found.Count, candidates);
+            fill(found.Where(a => !a.Hidden).ToList(), found.Where(a => a.Hidden).ToList(), Entry.None);
+            body.Children.Add(results);
             return body;
         }
-        body.Children.Add(ctx.State.AppsView == "grid" ? Grid(rows, candidates, rise: rise && !searching) : Table(rows, candidates));
-        // The Show all and Show hidden chips step aside while searching; they come back as they were.
-        if (searching) return body;
 
-        var hidden = data.Apps.Count(a => a.Hidden);
-        var small = listed.Count - listed.Count(a => a.Detailed);
-        if (small == 0 && hidden == 0) return body;
-        var more = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Margin = new Thickness(0, 18, 0, 0) };
-        if (small > 0)
+        // Hidden apps after all the others whatever the sort (rulebook: ui,
+        // "Hide, do not delete").
+        var shown = Ordered(data.Apps.Where(a => !a.Hidden));
+        var hidden = Ordered(data.Apps.Where(a => a.Hidden));
+        var small = shown.Where(a => !a.Detailed).ToList();
+        var more = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14 };
+        var all = small.Count > 0 ? new Disclosure(Ui.Chip("", false)) : null;
+        var tuck = hidden.Count > 0 ? new Disclosure(Ui.Chip("", false)) : null;
+        var note = Ui.Text("", TextStyle.Small, 400, OnyxTheme.TextDimBrush);
+        note.VerticalAlignment = VerticalAlignment.Center;
+        if (all is not null)
         {
-            var toggle = Ui.Chip(_expanded ? $"Show only the {listed.Count - small} with detail pages" : $"Show all {listed.Count} apps", false);
-            toggle.Click += (_, _) =>
-            {
-                _expanded = !_expanded;
-                _refreshList?.Invoke();
-            };
-            more.Children.Add(toggle);
-            var note = Ui.Text(_expanded ? $"{small} of these have too little activity for a detail page." : $"{small} more moved too little to be worth a page.", TextStyle.Small, 400, OnyxTheme.TextDimBrush);
-            note.VerticalAlignment = VerticalAlignment.Center;
+            more.Children.Add(all.Button);
             more.Children.Add(note);
         }
-        if (hidden > 0)
+        if (tuck is not null) more.Children.Add(tuck.Button);
+
+        var (list, place) = Rows(all is null && tuck is null ? null : more, data.Apps.Count, candidates);
+        void Draw(Entry entry)
         {
-            var show = Ui.Chip(_showHidden ? $"Leave out the {hidden} hidden" : $"Show {hidden} hidden", false);
-            show.Click += (_, _) =>
-            {
-                _showHidden = !_showHidden;
-                _refreshList?.Invoke();
-            };
-            more.Children.Add(show);
+            all?.Set(_expanded ? $"Show only the {shown.Count - small.Count} with detail pages" : $"Show all {shown.Count} apps", _expanded);
+            note.Text = _expanded ? $"{small.Count} of these have too little activity for a detail page." : $"{small.Count} more moved too little to be worth a page.";
+            tuck?.Set(_showHidden ? $"Leave out the {hidden.Count} hidden" : $"Show {hidden.Count} hidden", _showHidden);
+            more.Margin = new Thickness(0, 18, 0, _showHidden && hidden.Count > 0 ? 18 : 0);
+            place(_expanded ? shown : shown.Where(a => a.Detailed).ToList(), _showHidden ? hidden : [], entry);
         }
-        body.Children.Add(more);
+        if (all is not null) all.Button.Click += (_, _) =>
+        {
+            _expanded = !_expanded;
+            Draw(Entry.Reveal);
+        };
+        if (tuck is not null) tuck.Button.Click += (_, _) =>
+        {
+            _showHidden = !_showHidden;
+            Draw(Entry.Reveal);
+        };
+        Draw(rise ? Entry.Rise : Entry.None);
+        body.Children.Add(list);
         return body;
     }
 
-    private UIElement Table(List<AppRow> rows, IReadOnlyList<(string Key, string Name, string Base)> candidates)
+    /// <summary>How rows new to the list come in: at once, with the page, or opened by a click.</summary>
+    private enum Entry { None, Rise, Reveal }
+
+    /// <summary>Draws the apps above the buttons and those below them, keeping every row that was already there.</summary>
+    private delegate void Place(List<AppRow> apps, List<AppRow> hidden, Entry entry);
+
+    private List<AppRow> Ordered(IEnumerable<AppRow> apps)
+    {
+        IEnumerable<AppRow> ordered = _sort switch
+        {
+            "name" => apps.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase),
+            "sent" => apps.OrderBy(a => a.Sent),
+            "received" => apps.OrderBy(a => a.Received),
+            "rows" => apps.OrderBy(a => a.Rows),
+            _ => apps.OrderBy(a => a.Total),
+        };
+        return (_asc ? ordered : ordered.Reverse()).ToList();
+    }
+
+    private (UIElement View, Place Place) Rows(FrameworkElement? buttons, int count, IReadOnlyList<(string Key, string Name, string Base)> candidates) =>
+        ctx.State.AppsView == "grid" ? Grid(buttons, count, candidates) : Table(buttons, candidates);
+
+    private (UIElement View, Place Place) Table(FrameworkElement? buttons, IReadOnlyList<(string Key, string Name, string Base)> candidates)
     {
         Controls.Column Sortable(string header, string key, bool left = false, double? width = null, bool optional = false) =>
             new(header, Width: width, Left: left, OnSort: () =>
@@ -368,112 +394,143 @@ public sealed class AppsPage(PageContext ctx) : IPage
             Sortable("Records", "rows", optional: true),
         ]) { RowPadding = 12 };
 
-        foreach (var a in rows)
+        var made = new Dictionary<string, DataTable.Row>();
+        var present = new HashSet<string>();
+        var band = buttons is null ? null : table.AddBand(buttons);
+        return (table.Build(), (apps, hidden, entry) =>
         {
-            var (name, hover) = AppActions.NameCell(ctx, a.Key, a.Name, a.BaseName, a.Detailed, hidden: a.Hidden, candidates: candidates);
-            if (a.Hidden) name.Opacity = 0.6;
-            table.AddRow([
-                name,
-                DataTable.Cell(Format.Bytes(a.Sent)),
-                DataTable.Cell(Format.Bytes(a.Received)),
-                DataTable.Cell(Format.Bytes(a.Total), weight: 600),
-                DataTable.Cell(Format.Count(a.Rows), OnyxTheme.TextFaintBrush),
-            ], onOpen: a.Detailed ? () => ctx.Navigate(new Route(PageKind.App, a.Key)) : null, onHover: hover);
-        }
-        return table.Build();
+            DataTable.Row Of(AppRow a) => made.TryGetValue(a.Key, out var row) ? row : made[a.Key] = TableRow(table, a, candidates);
+            List<DataTable.Row> rows = [.. apps.Select(Of)];
+            if (band is not null) rows.Add(band);
+            rows.AddRange(hidden.Select(Of));
+            table.Place(rows);
+            if (entry == Entry.Reveal)
+                foreach (var a in apps.Concat(hidden).Where(a => !present.Contains(a.Key)))
+                    foreach (var part in made[a.Key].Parts) Ui.Reveal(part);
+            present = [.. apps.Concat(hidden).Select(a => a.Key)];
+        });
     }
 
-    /// <summary>
-    /// Each app a card: its logo large, then the figures. The whole card opens
-    /// the detail page when the app has one; its own buttons are left alone.
-    /// </summary>
-    private StackPanel Grid(List<AppRow> rows, IReadOnlyList<(string Key, string Name, string Base)> candidates, bool rise = true)
+    private DataTable.Row TableRow(DataTable table, AppRow a, IReadOnlyList<(string Key, string Name, string Base)> candidates)
+    {
+        var (name, hover) = AppActions.NameCell(ctx, a.Key, a.Name, a.BaseName, a.Detailed, hidden: a.Hidden, candidates: candidates);
+        if (a.Hidden) name.Opacity = 0.6;
+        return table.AddRow([
+            name,
+            DataTable.Cell(Format.Bytes(a.Sent)),
+            DataTable.Cell(Format.Bytes(a.Received)),
+            DataTable.Cell(Format.Bytes(a.Total), weight: 600),
+            DataTable.Cell(Format.Count(a.Rows), OnyxTheme.TextFaintBrush),
+        ], onOpen: a.Detailed ? () => ctx.Navigate(new Route(PageKind.App, a.Key)) : null, onHover: hover);
+    }
+
+    /// <param name="count">Every app the list can show. Both parts take their column count from it, so opening the hidden ones resizes nothing.</param>
+    private (UIElement View, Place Place) Grid(FrameworkElement? buttons, int count, IReadOnlyList<(string Key, string Name, string Base)> candidates)
+    {
+        var made = new Dictionary<string, Border>();
+        var main = Parts.Grid(205);
+        var below = Parts.Grid(205);
+        main.MinTracks = below.MinTracks = count;
+        var view = new StackPanel();
+        view.Children.Add(main);
+        if (buttons is not null) view.Children.Add(buttons);
+        view.Children.Add(below);
+
+        void Sync(FitGrid grid, List<AppRow> apps, Entry entry)
+        {
+            var cards = apps.Select(a => made.TryGetValue(a.Key, out var card) ? card : made[a.Key] = GridCard(a, candidates)).ToList();
+            foreach (var gone in grid.Children.Except(cards).ToList()) grid.Children.Remove(gone);
+            for (var i = 0; i < cards.Count; i++)
+            {
+                // Both are in the one order, so a card not yet here belongs at this place.
+                if (i < grid.Children.Count && ReferenceEquals(grid.Children[i], cards[i])) continue;
+                grid.Children.Insert(i, cards[i]);
+                if (entry == Entry.Reveal) Ui.Reveal(cards[i]);
+                // A rise ends at full opacity, which would undo a hidden card's dimming.
+                else if (entry == Entry.Rise && !apps[i].Hidden) Ui.Rise(cards[i], Math.Min(i * 22, 360));
+            }
+            grid.Visibility = cards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        return (view, (apps, hidden, entry) =>
+        {
+            Sync(main, apps, entry);
+            Sync(below, hidden, entry);
+            // The buttons keep their own distance; without them the parts keep the grid's.
+            below.Margin = new Thickness(0, buttons is null && apps.Count > 0 ? 18.4 : 0, 0, 0);
+        });
+    }
+
+    private Border GridCard(AppRow a, IReadOnlyList<(string Key, string Name, string Base)> candidates)
     {
         var state = ctx.State;
-        var cards = rows.Select((a, i) =>
-        {
-            var stack = new StackPanel();
-            var top = new Grid { Margin = new Thickness(0, 0, 0, 13) };
-            top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var mark = AppIconView.Create(a.Name, state.Colors, state.Icons, 52);
-            mark.HorizontalAlignment = HorizontalAlignment.Left;
-            top.Children.Add(mark);
-            var menu = AppActions.Menu(ctx, a.Key, a.Name, a.BaseName, a.Hidden, candidates);
-            menu.VerticalAlignment = VerticalAlignment.Top;
-            Microsoft.UI.Xaml.Controls.Grid.SetColumn(menu, 1);
-            top.Children.Add(menu);
-            stack.Children.Add(top);
+        var stack = new StackPanel();
+        var top = new Grid { Margin = new Thickness(0, 0, 0, 13) };
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var mark = AppIconView.Create(a.Name, state.Colors, state.Icons, 52);
+        mark.HorizontalAlignment = HorizontalAlignment.Left;
+        top.Children.Add(mark);
+        var menu = AppActions.Menu(ctx, a.Key, a.Name, a.BaseName, a.Hidden, candidates);
+        menu.VerticalAlignment = VerticalAlignment.Top;
+        Microsoft.UI.Xaml.Controls.Grid.SetColumn(menu, 1);
+        top.Children.Add(menu);
+        stack.Children.Add(top);
 
-            var title = Ui.Text(a.Name, TextStyle.Body, 600, selectable: false);
-            title.TextTrimming = TextTrimming.CharacterEllipsis;
-            Ui.SetTip(title, a.Detailed ? $"{a.Name} - open detail" : $"{a.Name} - too little activity for a detail page");
-            stack.Children.Add(title);
-            if (a.Hidden)
-            {
-                var badge = Ui.Badge("hidden", padding: new Thickness(7, 1.5, 7, 2));
-                badge.HorizontalAlignment = HorizontalAlignment.Left;
-                badge.Margin = new Thickness(0, 6, 0, 0);
-                stack.Children.Add(badge);
-            }
-            var total = Ui.Text(Format.Bytes(a.Total), TextStyle.H2, 650, OnyxTheme.TextBrush, -0.02, numeric: true);
-            total.Margin = new Thickness(0, 11, 0, 0);
-            stack.Children.Add(total);
-            var io = Parts.Io(a.Sent, a.Received);
-            io.Margin = new Thickness(0, 2, 0, 0);
-            stack.Children.Add(io);
-            stack.Children.Add(Ui.Text($"{a.Days} active {(a.Days == 1 ? "day" : "days")}", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush));
-
-            var card = new Border
-            {
-                Background = OnyxTheme.SurfaceInsetBrush,
-                BorderBrush = OnyxTheme.BorderBrush,
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(Ui.RadiusSmall),
-                Padding = new Thickness(18, 17, 18, 16),
-                Child = stack,
-                Opacity = a.Hidden ? 0.6 : 1,
-            };
-            // Its ground is the inset shade, which a skeleton would take for content.
-            Skeleton.Card(card);
-            Ui.HoverLift(card, 3);
-            card.PointerEntered += (_, _) =>
-            {
-                card.Background = OnyxTheme.SurfaceBrush;
-                if (a.Detailed) card.BorderBrush = OnyxTheme.AccentGlowBrush;
-                menu.Opacity = 1;
-                if (a.Hidden) card.Opacity = 1;
-            };
-            card.PointerExited += (_, _) =>
-            {
-                card.Background = OnyxTheme.SurfaceInsetBrush;
-                if (menu.FocusState == FocusState.Unfocused) menu.Opacity = 0;
-                if (a.Hidden) card.Opacity = 0.6;
-            };
-            if (a.Detailed)
-            {
-                OnyxCursor.Hand(card);
-                card.Tapped += (_, e) =>
-                {
-                    if (Ui.FromButton(e.OriginalSource as DependencyObject, card)) return;
-                    ctx.Navigate(new Route(PageKind.App, a.Key));
-                };
-            }
-            AppActions.AcceptLogoDrop(ctx, card, a.Name);
-            // Not per keystroke: cards rising again on every letter typed would flicker.
-            if (rise) Ui.Rise(card, Math.Min(i * 22, 360));
-            return (UIElement)card;
-        }).ToArray();
-        // Hidden apps start on a row of their own, in columns as wide as the rest.
-        var groups = new StackPanel { Spacing = 18.4 };
-        var shown = rows.Count(a => !a.Hidden);
-        foreach (var part in new[] { cards[..shown], cards[shown..] })
+        var title = Ui.Text(a.Name, TextStyle.Body, 600, selectable: false);
+        title.TextTrimming = TextTrimming.CharacterEllipsis;
+        Ui.SetTip(title, a.Detailed ? $"{a.Name} - open detail" : $"{a.Name} - too little activity for a detail page");
+        stack.Children.Add(title);
+        if (a.Hidden)
         {
-            if (part.Length == 0) continue;
-            var grid = Parts.Grid(205, part);
-            grid.MinTracks = cards.Length;
-            groups.Children.Add(grid);
+            var badge = Ui.Badge("hidden", padding: new Thickness(7, 1.5, 7, 2));
+            badge.HorizontalAlignment = HorizontalAlignment.Left;
+            badge.Margin = new Thickness(0, 6, 0, 0);
+            stack.Children.Add(badge);
         }
-        return groups;
+        var total = Ui.Text(Format.Bytes(a.Total), TextStyle.H2, 650, OnyxTheme.TextBrush, -0.02, numeric: true);
+        total.Margin = new Thickness(0, 11, 0, 0);
+        stack.Children.Add(total);
+        var io = Parts.Io(a.Sent, a.Received);
+        io.Margin = new Thickness(0, 2, 0, 0);
+        stack.Children.Add(io);
+        stack.Children.Add(Ui.Text($"{a.Days} active {(a.Days == 1 ? "day" : "days")}", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush));
+
+        var card = new Border
+        {
+            Background = OnyxTheme.SurfaceInsetBrush,
+            BorderBrush = OnyxTheme.BorderBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(Ui.RadiusSmall),
+            Padding = new Thickness(18, 17, 18, 16),
+            Child = stack,
+            Opacity = a.Hidden ? 0.6 : 1,
+        };
+        // Its ground is the inset shade, which a skeleton would take for content.
+        Skeleton.Card(card);
+        Ui.HoverLift(card, 3);
+        card.PointerEntered += (_, _) =>
+        {
+            card.Background = OnyxTheme.SurfaceBrush;
+            if (a.Detailed) card.BorderBrush = OnyxTheme.AccentGlowBrush;
+            menu.Opacity = 1;
+            if (a.Hidden) card.Opacity = 1;
+        };
+        card.PointerExited += (_, _) =>
+        {
+            card.Background = OnyxTheme.SurfaceInsetBrush;
+            if (menu.FocusState == FocusState.Unfocused) menu.Opacity = 0;
+            if (a.Hidden) card.Opacity = 0.6;
+        };
+        if (a.Detailed)
+        {
+            OnyxCursor.Hand(card);
+            card.Tapped += (_, e) =>
+            {
+                if (Ui.FromButton(e.OriginalSource as DependencyObject, card)) return;
+                ctx.Navigate(new Route(PageKind.App, a.Key));
+            };
+        }
+        AppActions.AcceptLogoDrop(ctx, card, a.Name);
+        return card;
     }
 }
