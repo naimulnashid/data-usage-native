@@ -19,6 +19,12 @@ public sealed class FitGrid : Panel
 
     public double Gap { get; init; } = 16;
 
+    /// <summary>
+    /// Cards to count as present, for a grid that is one part of a longer list:
+    /// a part with few cards then keeps the whole list's column width.
+    /// </summary>
+    public int MinTracks { get; set; }
+
     public FitGrid(Func<double, int> columnsFor) => _columnsFor = columnsFor;
 
     /// <summary>auto-fit, minmax(<paramref name="min"/>, 1fr).</summary>
@@ -29,7 +35,7 @@ public sealed class FitGrid : Panel
     /// Never more tracks than children: auto-fit collapses empty tracks, so
     /// four cards in room for five stretch to fill the row.
     /// </summary>
-    private int Columns(double width) => Math.Max(1, Math.Min(Math.Max(1, Children.Count), _columnsFor(double.IsFinite(width) ? width : 1200)));
+    private int Columns(double width) => Math.Max(1, Math.Min(Math.Max(MinTracks, Children.Count), _columnsFor(double.IsFinite(width) ? width : 1200)));
 
     protected override Size MeasureOverride(Size available)
     {
