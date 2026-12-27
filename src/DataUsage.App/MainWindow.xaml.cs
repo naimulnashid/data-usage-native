@@ -39,9 +39,11 @@ public sealed partial class MainWindow : Window
     private readonly OnyxSyncButton _sync;
     private readonly ScrollViewer _scroller = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     private readonly ContentControl _pageHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
-    private Grid _frame = null!;
+    // Pinned to the viewport's width by OnyxSidebar; the column centres in it.
+    private readonly Grid _frame = new() { HorizontalAlignment = HorizontalAlignment.Left };
     private OnyxTopBar _topBar = null!;
     private Border _sidebar = null!;
+    private OnyxSidebar _side = null!;
     private Button _sidebarBurger = null!;
     private readonly StackPanel _devices = new() { Spacing = 8 };
 
@@ -226,7 +228,8 @@ public sealed partial class MainWindow : Window
             if (narrow == _narrow) return;
             _narrow = narrow;
             _openWhileNarrow = false;
-            UpdateSidebar();
+            _side.Fold(SidebarFolded, animate: false);
+            UpdateBurger();
         };
         // Everything below the title bar zooms, as a browser zooms the page and
         // not its own chrome. See Controls/ZoomBox.
@@ -245,9 +248,7 @@ public sealed partial class MainWindow : Window
         // The frame is pinned to the viewport's width and the column centres in
         // it: a ScrollViewer centres a MaxWidth column by its DESIRED width, so a
         // narrow page slid sideways away from the top bar.
-        _frame = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
         _frame.Children.Add(column);
-        _scroller.SizeChanged += (_, e) => _frame.Width = e.NewSize.Width;
         _scroller.Content = _frame;
         // Behind the page, a surface for the light theme's card shadows to fall
         // on (see Ui.ShadowReceiver): the page's own ancestors cannot receive.
@@ -431,7 +432,9 @@ public sealed partial class MainWindow : Window
             BorderThickness = new Thickness(1),
             Background = OnyxTheme.TransparentBrush,
             BorderBrush = OnyxTheme.TransparentBrush,
-            Margin = new Thickness(2, 0, 0, 18),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            // Over the rows' icons, open and folded alike.
+            Margin = new Thickness(3.5, 0, 0, 18),
         };
         burger.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
         burger.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.BorderStrongBrush;
@@ -445,12 +448,13 @@ public sealed partial class MainWindow : Window
                 _settings.SidebarCollapsed = !_settings.SidebarCollapsed;
                 _settings.Save();
             }
-            UpdateSidebar();
+            _side.Fold(SidebarFolded);
+            UpdateBurger();
         };
         stack.Children.Add(burger);
         stack.Children.Add(_devices);
         _sidebarBurger = burger;
-        return new Border
+        var bar = new Border
         {
             Background = OnyxTheme.SurfaceBrush,
             BorderBrush = OnyxTheme.BorderBrush,
@@ -458,6 +462,16 @@ public sealed partial class MainWindow : Window
             Child = stack,
             Visibility = Visibility.Collapsed,
         };
+        _side = new OnyxSidebar(bar, _scroller, _frame, SidebarFolded);
+        UpdateBurger();
+        return bar;
+    }
+
+    private void UpdateBurger()
+    {
+        var tip = SidebarFolded ? "Expand sidebar" : "Collapse sidebar";
+        ToolTipService.SetToolTip(_sidebarBurger, tip);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_sidebarBurger, tip);
     }
 
     /// <summary>
@@ -469,11 +483,7 @@ public sealed partial class MainWindow : Window
     {
         var phones = _state.Phones;
         _sidebar.Visibility = phones.Count > 0 && _state.DataDir is not null ? Visibility.Visible : Visibility.Collapsed;
-        var collapsed = SidebarFolded;
-        _sidebar.Width = collapsed ? 62 : 232;
-        ToolTipService.SetToolTip(_sidebarBurger, collapsed ? "Expand sidebar" : "Collapse sidebar");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_sidebarBurger, collapsed ? "Expand sidebar" : "Collapse sidebar");
-        _sidebarBurger.HorizontalAlignment = collapsed ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        _side.Clear();
         _devices.Children.Clear();
         _devices.Children.Add(DeviceRow(null, _state.Device.Label, "Windows", "\uE7F8", _state.Problem(null)));
         foreach (var p in phones) _devices.Children.Add(DeviceRow(p.Id, p.Label, "Android", "\uE8EA", _state.Problem(p)));
@@ -484,45 +494,40 @@ public sealed partial class MainWindow : Window
     {
         var active = phoneId == _state.Phone?.Id;
         var (accent, bright) = AppTheme.AccentOf(phoneId is not null);
-        var collapsed = SidebarFolded;
         Brush ink = active ? new SolidColorBrush(bright) : OnyxTheme.TextDimBrush;
+        // Built the same open or folded, so folding moves nothing but the bar's edge (OnyxSidebar).
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 11 };
         row.Children.Add(new FontIcon { Glyph = glyph, FontSize = 19, Foreground = ink, VerticalAlignment = VerticalAlignment.Center });
-        TextBlock? caption = null;
-        if (!collapsed)
-        {
-            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            var name = Ui.Text(label, TextStyle.Small, 600, ink, -0.01, selectable: false);
-            name.TextTrimming = TextTrimming.CharacterEllipsis;
-            name.MaxWidth = 160;
-            text.Children.Add(name);
-            caption = Ui.Text(platform, TextStyle.Caption, 400, active ? new SolidColorBrush(bright) : OnyxTheme.TextFaintBrush, selectable: false);
-            text.Children.Add(caption);
-            row.Children.Add(text);
-            // The name gives the mark its room.
-            if (problem is not null) name.MaxWidth = 132;
-        }
-        UIElement content = row;
+        var name = Ui.Text(label, TextStyle.Small, 600, ink, -0.01, selectable: false);
+        name.TextTrimming = TextTrimming.CharacterEllipsis;
+        // The name gives the mark its room.
+        name.MaxWidth = problem is null ? 160 : 132;
+        var caption = Ui.Text(platform, TextStyle.Caption, 400, active ? new SolidColorBrush(bright) : OnyxTheme.TextFaintBrush, selectable: false);
+        row.Children.Add(_side.Words(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, caption } }));
+        var content = new Grid { Children = { row } };
         if (problem is not null)
         {
-            // At the row's end, or on the icon's corner in the folded rail.
-            var mark = new FontIcon
+            FontIcon Mark(double size) => new()
             {
                 Glyph = "\uE7BA",
-                FontSize = collapsed ? 11 : 15,
+                FontSize = size,
                 Foreground = problem.Failing ? OnyxTheme.DangerBrush : OnyxTheme.WarningBrush,
                 HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = collapsed ? VerticalAlignment.Top : VerticalAlignment.Center,
-                Margin = collapsed ? new Thickness(0, -5, -9, 0) : new Thickness(0),
             };
-            content = new Grid { Children = { row, mark } };
+            // At the row's end, or on the icon's corner in the folded rail.
+            content.Children.Add(_side.Words(Mark(15)));
+            var corner = Mark(11);
+            corner.VerticalAlignment = VerticalAlignment.Top;
+            corner.Margin = new Thickness(0, -5, -9, 0);
+            // Not inside the row, which clips at its icon once folded.
+            content.Children.Add(_side.FoldedMark(corner));
         }
         var button = new Button
         {
             Content = content,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = collapsed ? HorizontalAlignment.Center : problem is null ? HorizontalAlignment.Left : HorizontalAlignment.Stretch,
-            Padding = collapsed ? new Thickness(0, 9, 0, 9) : new Thickness(10, 9, 10, 9),
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(10, 9, 10, 9),
             CornerRadius = new CornerRadius(Ui.RadiusSmall),
             BorderThickness = new Thickness(1),
             Background = active ? new SolidColorBrush(OnyxTheme.WithAlpha(accent, OnyxTheme.IsLight ? 0.10 : 0.16)) : OnyxTheme.TransparentBrush,
@@ -532,8 +537,8 @@ public sealed partial class MainWindow : Window
         {
             button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
             // Faint text is too weak on the hover fill.
-            button.PointerEntered += (_, _) => { if (caption is not null) caption.Foreground = OnyxTheme.TextDimBrush; };
-            button.PointerExited += (_, _) => { if (caption is not null) caption.Foreground = OnyxTheme.TextFaintBrush; };
+            button.PointerEntered += (_, _) => { caption.Foreground = OnyxTheme.TextDimBrush; };
+            button.PointerExited += (_, _) => { caption.Foreground = OnyxTheme.TextFaintBrush; };
         }
         Ui.SetTip(button, $"{label} - {platform}{(problem is null ? "" : $" · {problem.Text}")}");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"{label}, {platform}{(problem is null ? "" : $", {problem.Text}")}");
