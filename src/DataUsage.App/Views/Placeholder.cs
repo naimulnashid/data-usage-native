@@ -97,7 +97,7 @@ public static class Placeholder
                 Rows = 1000 + i,
                 Days = 90,
                 // The last is too small for a page, as one usually is: that is
-                // what puts the table's "Show all" footer under it.
+                // what puts the table's "Show remaining apps" button under it.
                 Detailed = i < 15,
             }).ToList();
         return new ByAppData(rows, 681 * GB, 896 * MB, 682 * GB);
