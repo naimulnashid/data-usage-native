@@ -8,7 +8,8 @@
      Windows App SDK) into %LOCALAPPDATA%\Programs\Data Usage. A running copy
      is closed first, by the path it runs from - never by name. From a
      release zip, which carries that build in app\ beside this script,
-     nothing is built: the build is copied as it is.
+     nothing is built: the build is copied as it is. If the update fails, the
+     version installed before stays, and is started again if it was running.
   2. Adds "Data Usage" to the Start menu.
   3. Registers it under Settings -> Apps -> Installed apps (and Control
      Panel's Programs and Features), per user, with Uninstall.ps1 copied into
@@ -43,6 +44,7 @@ param(
   [switch]$SkipTasks
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'InstallSwap.ps1')
 
 $root = Split-Path $PSScriptRoot -Parent
 $target = Join-Path $env:LOCALAPPDATA 'Programs\Data Usage'
@@ -56,19 +58,24 @@ if ($Uninstall) {
   return
 }
 
+# Says 'app' for each copy it closed but a collector run: its task starts the
+# next one within 15 minutes.
 function Stop-Installed {
+  $collecting = @(Get-CimInstance Win32_Process -Filter "Name='DataUsage.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -like '*--collect*' } | ForEach-Object { $_.ProcessId })
   Get-Process DataUsage -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -and ($_.Path -ieq $exe) } |
     ForEach-Object {
       Write-Host "Closing the running copy (PID $($_.Id))"
       Stop-Process -Id $_.Id -Force
       $_.WaitForExit(5000) | Out-Null
+      if ($collecting -notcontains $_.Id) { 'app' }
     }
 }
 
 # ---- 1. Publish and copy ------------------------------------------------------
-# A release zip is this script, Uninstall.ps1 and Register-Tasks.ps1 beside
-# app\, the published build. Anywhere else this is a clone, and it builds.
+# A release zip is this script, InstallSwap.ps1, Uninstall.ps1 and
+# Register-Tasks.ps1 beside app\, the published build. Anywhere else this is a clone, and it builds.
 $packaged = Test-Path (Join-Path $PSScriptRoot 'app\DataUsage.exe')
 if ($packaged) {
   $staging = Join-Path $PSScriptRoot 'app'
@@ -86,17 +93,20 @@ if (-not (Test-Path (Join-Path $staging 'DataUsage.pri'))) {
   throw 'The published build has no DataUsage.pri, so it would crash at startup. Check EnableMsixTooling in DataUsage.App.csproj.'
 }
 
-Stop-Installed
-if (Test-Path $target) { Remove-Item $target -Recurse -Force }
-New-Item -ItemType Directory -Force $target | Out-Null
-Copy-Item (Join-Path $staging '*') $target -Recurse -Force
-Copy-Item (Join-Path $PSScriptRoot 'Uninstall.ps1') (Join-Path $target 'Uninstall.ps1') -Force
-Copy-Item (Join-Path $PSScriptRoot 'Register-Tasks.ps1') (Join-Path $target 'Register-Tasks.ps1') -Force
-# Explorer marks every file it extracts from a downloaded zip as downloaded,
-# and SmartScreen then stops the app at each launch. Running this script is
-# the decision to install it, as it is for any installer: clear the mark on
-# the installed copy only.
-if ($packaged) { Get-ChildItem $target -Recurse -File | Unblock-File }
+# The collector's task can start a run at any moment. One Windows does not let
+# this script see or close holds the folder until it ends, hence the wait.
+Install-Folder -Folder $target -Fill {
+  param($into)
+  Copy-Item (Join-Path $staging '*') $into -Recurse -Force
+  foreach ($script in 'Uninstall.ps1', 'Register-Tasks.ps1') { Copy-Item (Join-Path $PSScriptRoot $script) (Join-Path $into $script) -Force }
+  # Explorer marks every file it extracts from a downloaded zip as downloaded,
+  # and SmartScreen then stops the app at each launch. Running this script is
+  # the decision to install it, as it is for any installer: clear the mark on
+  # the installed copy only.
+  if ($packaged) { Get-ChildItem $into -Recurse -File | Unblock-File }
+} -Stop { Stop-Installed } -Restart {
+  Start-Process -FilePath $exe -ArgumentList '--tray' -WorkingDirectory $target
+} -WaitSeconds 60
 
 # ---- 2. Start menu -------------------------------------------------------------
 $shell = New-Object -ComObject WScript.Shell
