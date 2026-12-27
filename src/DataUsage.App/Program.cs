@@ -1,9 +1,7 @@
-using System.Runtime.InteropServices;
 using DataUsage.App.State;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
-using Microsoft.Windows.AppLifecycle;
-using Windows.ApplicationModel.Activation;
+using DataUsage.Core.View;
 
 namespace DataUsage.App;
 
@@ -47,9 +45,6 @@ public static class Program
     /// </summary>
     public static string InstanceSuffix { get; } = ComputeSuffix();
 
-    [DllImport("user32.dll")]
-    private static extern bool AllowSetForegroundWindow(int processId);
-
     [STAThread]
     public static int Main(string[] args)
     {
@@ -73,24 +68,25 @@ public static class Program
         return Convert.ToHexString(hash, 0, 8);
     }
 
-    /// <summary>
-    /// Hands this launch to the instance that holds the key. This process was
-    /// started by the user, so it may bring a window forward; the one it
-    /// hands over to may not, unless told it can (-1: any process).
-    /// </summary>
-    private static int Redirect(AppInstance running)
+    /// <summary>One line in the app's log. Never throws.</summary>
+    private static void Log(string line)
     {
-        AllowSetForegroundWindow(-1);
-        running.RedirectActivationToAsync(AppInstance.GetCurrent().GetActivatedEventArgs()).AsTask().Wait();
-        return 0;
+        try
+        {
+            Directory.CreateDirectory(Core.AppPaths.LogsDir);
+            File.AppendAllText(Path.Combine(Core.AppPaths.LogsDir, "app.log"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {line}{Environment.NewLine}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A log that cannot be written is not worth a crash.
+        }
     }
 
     /* --------------------------------------------------------------- Tray */
 
     private static int TrayMain(string[] args)
     {
-        var instance = AppInstance.FindOrRegisterForKey("DataUsageNative.Tray." + InstanceSuffix);
-        if (!instance.IsCurrent) return Redirect(instance);
+        if (SingleInstance.Claim("DataUsageNative.Tray." + InstanceSuffix, "", Log) is not { } instance) return 0;
 
         var ui = DispatcherQueueController.CreateOnCurrentThread().DispatcherQueue;
         SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(ui));
@@ -98,7 +94,7 @@ public static class Program
         // Launched by the Run key at login: the icon only, until the window is asked for.
         var tray = new TrayProcess(ui, openDashboard: !args.Contains("--tray", StringComparer.OrdinalIgnoreCase));
         // A second launch of the app is someone asking for the window.
-        instance.Activated += (_, _) => ui.TryEnqueue(tray.OpenDashboard);
+        instance.Serve(action => ui.TryEnqueue(() => action()), _ => tray.OpenDashboard());
 
         ui.RunEventLoop();
         return 0;
@@ -108,18 +104,15 @@ public static class Program
 
     private static int DashboardMain(string[] args)
     {
-        var instance = AppInstance.FindOrRegisterForKey("DataUsageNative.Dashboard." + InstanceSuffix);
-        if (!instance.IsCurrent) return Redirect(instance);
+        if (SingleInstance.Claim("DataUsageNative.Dashboard." + InstanceSuffix, string.Join(' ', args), Log) is not { } instance) return 0;
         // A request with no dashboard to carry it out.
         if (args.Any(a => Requests.Contains(a, StringComparer.OrdinalIgnoreCase))) return 0;
-
-        instance.Activated += (_, e) => App.OnRedirected(e.Data is ILaunchActivatedEventArgs launch ? launch.Arguments : null);
 
         Application.Start(callback =>
         {
             var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
             SynchronizationContext.SetSynchronizationContext(context);
-            _ = new App();
+            _ = new App(instance);
         });
         return 0;
     }

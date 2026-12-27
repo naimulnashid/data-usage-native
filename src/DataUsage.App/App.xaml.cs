@@ -1,6 +1,7 @@
 using DataUsage.App.State;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using DataUsage.Core.View;
 
 namespace DataUsage.App;
 
@@ -11,9 +12,7 @@ namespace DataUsage.App;
 /// </summary>
 public partial class App : Application
 {
-    private static App? _instance;
-    private static DispatcherQueue? _ui;
-
+    private readonly SingleInstance _single;
     private MainWindow? _window;
     private AppState? _state;
     private DispatcherQueueTimer? _clock;
@@ -21,44 +20,43 @@ public partial class App : Application
     private string? _dataDir;
     private bool _quitting;
 
-    public App()
+    public App(SingleInstance single)
     {
+        _single = single;
         InitializeComponent();
-        _instance = this;
     }
 
     /// <summary>
-    /// A second <c>--dashboard</c> launch was redirected here: one of the
+    /// A second <c>--dashboard</c> launch was handed over: one of the
     /// tray's requests (<see cref="Program.Requests"/>), or else someone
     /// asking for the window.
     /// </summary>
-    internal static void OnRedirected(string? arguments) => _ui?.TryEnqueue(() =>
+    private void Requested(string arguments)
     {
-        if (_instance is not { _window: { } window } app) return;
-        var args = (arguments ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var args = arguments.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         bool Asked(string flag) => args.Contains(flag, StringComparer.OrdinalIgnoreCase);
 
-        if (Asked("--exit")) app.Quit();
+        if (Asked("--exit")) Quit();
         else if (Asked("--reload-settings"))
         {
             // The two settings the tray's menu changes; the rest are this window's own.
             var onDisk = UiSettings.Load();
-            app._settings.AutoRefresh = onDisk.AutoRefresh;
-            app._settings.NotifyProblems = onDisk.NotifyProblems;
+            _settings.AutoRefresh = onDisk.AutoRefresh;
+            _settings.NotifyProblems = onDisk.NotifyProblems;
         }
         else
         {
             // A tray started after this window does not know it yet.
             Hello();
-            window.ShowAndActivate();
+            _window!.ShowAndActivate();
         }
-    });
+    }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        _ui = DispatcherQueue.GetForCurrentThread();
+        var ui = DispatcherQueue.GetForCurrentThread();
         _settings = UiSettings.Load();
-        _state = new AppState(_ui, _settings);
+        _state = new AppState(ui, _settings);
         _window = new MainWindow(_state, _settings, QuitAll);
         _window.SettingsChanged += () => TrayLink.Send("settings");
         // The window is the process: closing it gives WinUI's memory back.
@@ -78,7 +76,7 @@ public partial class App : Application
 
         // What the page says about time passing ("collected 2 h ago", a stall)
         // changes with no write at all, so it is also re-read on a clock.
-        _clock = _ui.CreateTimer();
+        _clock = ui.CreateTimer();
         _clock.Interval = TimeSpan.FromMinutes(10);
         _clock.Tick += (_, _) => _ = _state.ReloadAsync();
         _clock.Start();
@@ -86,6 +84,8 @@ public partial class App : Application
         Hello();
         _window.OpenMaximized();
         _ = FirstLoadAsync(_state, _window);
+        // Last: a launch handed over needs the window to show.
+        _single.Serve(action => ui.TryEnqueue(() => action()), Requested, action => ui.TryEnqueue(DispatcherQueuePriority.Low, () => action()));
     }
 
     /// <summary>
