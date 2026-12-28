@@ -14,56 +14,25 @@
   --font-sans: 'Geist Variable', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', 'Cascadia Mono', ui-monospace, monospace;
 
-  --laptop: #2f80ed;
-  --laptop-bright: #4d97ff;
-  --laptop-fill: #1570eb;
-  --laptop-on: #ffffff;
-  --laptop-dim: rgba(47, 128, 237, 0.16);
-  --laptop-glow: rgba(47, 128, 237, 0.28);
-  --phone: #00e676;
-  --phone-bright: #00ff84;
-  --phone-fill: #00e676;
-  --phone-on: #000000;
-  --phone-dim: rgba(0, 230, 118, 0.16);
-  --phone-glow: rgba(0, 230, 118, 0.28);
+  /* Onyx's own accents, which carry both themes. */
+  --laptop: var(--accent-blue);
+  --laptop-bright: var(--accent-blue-bright);
+  --laptop-fill: var(--accent-blue-fill);
+  --laptop-on: var(--on-accent-blue);
+  --laptop-dim: var(--accent-blue-dim);
+  --laptop-glow: var(--accent-blue-glow);
+  --phone: var(--accent-green);
+  --phone-bright: var(--accent-green-bright);
+  --phone-fill: var(--accent-green-fill);
+  --phone-on: var(--on-accent-green);
+  --phone-dim: var(--accent-green-dim);
+  --phone-glow: var(--accent-green-glow);
 
   --gutter: var(--space-4);
 
   /* A line straight on the page. Onyx's border shades are made for cards: on
      the light canvas they read as no line. */
   --page-line: color-mix(in srgb, var(--border-input) 50%, var(--canvas));
-}
-
-/* Light: the system setting unless the visitor chose dark, or their choice.
-   The two blocks carry the same values; keep them in step. */
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme='dark']) {
-    --laptop: #1664d9;
-    --laptop-bright: #0f5bc4;
-    --laptop-fill: #1664d9;
-    --laptop-dim: rgba(22, 100, 217, 0.1);
-    --laptop-glow: rgba(22, 100, 217, 0.24);
-    --phone: #007a3d;
-    --phone-bright: #006633;
-    --phone-fill: #007a3d;
-    --phone-on: #ffffff;
-    --phone-dim: rgba(0, 122, 61, 0.1);
-    --phone-glow: rgba(0, 122, 61, 0.24);
-  }
-}
-
-:root[data-theme='light'] {
-  --laptop: #1664d9;
-  --laptop-bright: #0f5bc4;
-  --laptop-fill: #1664d9;
-  --laptop-dim: rgba(22, 100, 217, 0.1);
-  --laptop-glow: rgba(22, 100, 217, 0.24);
-  --phone: #007a3d;
-  --phone-bright: #006633;
-  --phone-fill: #007a3d;
-  --phone-on: #ffffff;
-  --phone-dim: rgba(0, 122, 61, 0.1);
-  --phone-glow: rgba(0, 122, 61, 0.24);
 }
 
 /* The accent family follows data-device. :root[...] matches the specificity

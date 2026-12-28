@@ -36,13 +36,13 @@ const ranges = [
 
       <article class="viz">
         <header><h3>Trend</h3><span class="where">Overview</span></header>
-        <p>A point marks each day above 2.5 times the average, in the line's own colour. The line never breaks: a day never collected sits at zero, and its tooltip says so.</p>
+        <p>A point marks each day above 2.5 times the average. A day never collected sits at zero, and its tooltip says so.</p>
         <div class="chart" id="v-trend"></div>
       </article>
 
       <article class="viz">
         <header><h3>Activity</h3><span class="where">Overview · App detail · Activity page</span></header>
-        <p>Outlined cells were never collected, which is different from a quiet day. <b>Expand</b> opens the full history in 26-week blocks, on one colour scale.</p>
+        <p>Outlined cells were never collected. "Expand" opens the full history in 26-week blocks.</p>
         <div class="chart" id="v-heat"></div>
       </article>
 
@@ -80,7 +80,7 @@ const ranges = [
           <span class="where">Overview</span>
         </header>
         <div class="viz-bar">
-          <p>Each range ranks its own top eight. Apps keep their brand colour, held inside a lightness band so pale brands stay visible in both themes.</p>
+          <p>Each range ranks its own top eight, in their brand colours.</p>
           <label class="range"><Icon name="clock" /><span class="visually-hidden">Range</span>
             <select id="r-stack">{ranges.map(([v, l]) => <option value={v} selected={v === '30'}>{l}</option>)}</select><Icon name="chevronDown" class="chevron" />
           </label>
@@ -91,13 +91,13 @@ const ranges = [
 
       <article class="viz" id="split-card">
         <header><h3>One app vs everything else</h3><span class="where">PC overview, optional</span></header>
-        <p>Pick one heavy app under <b>This PC…</b> in the settings menu, and everything else reads at its own scale.</p>
+        <p>Pick one heavy app under "This PC…" in the settings menu, and the rest reads at its own scale.</p>
         <div id="v-split"></div>
       </article>
 
       <article class="viz">
         <header><h3>Where it went</h3><span class="where">Overview</span></header>
-        <p>The app learns network names by watching which one the PC is on, and draws them as a ring. A phone shows Wi-Fi against mobile data.</p>
+        <p>Network names are learned by watching which one the PC is on. A phone shows Wi-Fi against mobile data.</p>
         <div id="v-where"></div>
       </article>
 
@@ -125,7 +125,7 @@ const ranges = [
       </article>
     </div>
   </div>
-  <div class="tip" id="tip" role="status" aria-live="polite" hidden></div>
+  <div class="tip" id="tip" role="tooltip" hidden></div>
 </section>
 
 <script src="../scripts/charts.js"></script>
