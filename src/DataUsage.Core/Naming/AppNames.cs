@@ -54,11 +54,11 @@ public static partial class AppNames
     {
         // Browsers
         ["msedge.exe"] = "Microsoft Edge",
-        ["msedgewebview2.exe"] = "Edge WebView2",
+        ["msedgewebview2.exe"] = "Microsoft Edge WebView2",
         ["microsoftedgeupdate.exe"] = "Edge Updater",
         ["brave.exe"] = "Brave",
         ["braveupdate.exe"] = "Brave Updater",
-        ["chrome.exe"] = "Chrome",
+        ["chrome.exe"] = "Google Chrome",
         ["firefox.exe"] = "Firefox",
 
         // AI tools
@@ -127,6 +127,8 @@ public static partial class AppNames
         ["excel.exe"] = "Excel",
         ["powerpnt.exe"] = "PowerPoint",
         ["onenote.exe"] = "OneNote",
+        ["outlook.exe"] = "Outlook (classic)",
+        ["speedmeter.exe"] = "Internet Speed Meter",
         ["sdxhelper.exe"] = "Office Helper",
         ["officec2rclient.exe"] = "Office Click-to-Run",
         ["officeclicktorun.exe"] = "Office Click-to-Run",
@@ -150,7 +152,7 @@ public static partial class AppNames
         ["asusverifyjwt.exe"] = "ASUS Verify",
 
         // Windows components
-        ["explorer.exe"] = "Windows Explorer",
+        ["explorer.exe"] = "File Explorer",
         ["searchapp.exe"] = "Windows Search",
         ["svchost.exe"] = "Service Host",
         ["taskhostw.exe"] = "Windows Task Host",
@@ -352,10 +354,10 @@ public static partial class AppNames
         ["w32time"] = "Windows Time",
         ["webthreatdefsvc"] = "Web Threat Defense",
         ["wslservice"] = "WSL Service",
-        ["windows.immersivecontrolpanel"] = "Settings",
+        ["windows.immersivecontrolpanel"] = "Windows Settings",
         ["microsoft.windows.contentdeliverymanager"] = "Content Delivery Manager",
         ["microsoft.windows.cloudexperiencehost"] = "Cloud Experience Host",
-        ["microsoft.windows.shellexperiencehost"] = "Shell Experience Host",
+        ["microsoft.windows.shellexperiencehost"] = "Windows Shell",
         ["microsoft.windows.startmenuexperiencehost"] = "Start Menu",
         ["microsoft.aad.brokerplugin"] = "Work or School Account",
     };
@@ -600,7 +602,7 @@ public static partial class AppNames
 
     private readonly record struct Member(string Key, string Name, string? Family = null);
 
-    private static Member ResolveMember(string raw, string kind)
+    private static Member ResolveMember(string raw, string kind, IReadOnlyDictionary<string, Spelling>? spellings)
     {
         if (kind == "path")
         {
@@ -620,7 +622,7 @@ public static partial class AppNames
             var vendor = PathVendors.FirstOrDefault(v => v.Test.IsMatch(raw));
             var family = vendor.Test is null ? null : vendor.Family;
             if (KnownExeNames.GetValueOrDefault(base_) is { } known) return new(base_, known, family);
-            var (key_, name) = FileNames.Resolve(raw, Basename(raw));
+            var (key_, name) = FileNames.Resolve(raw, Basename(raw), spellings?.GetValueOrDefault(base_));
             return new(key_, name, family);
         }
 
@@ -644,7 +646,8 @@ public static partial class AppNames
             ? Resolve(@"\" + key, "path").GroupKey
             : key;
 
-    public static ResolvedApp Resolve(string identity, string kind)
+    /// <param name="spellings">How the files themselves spell their names (<see cref="Spellings"/>). They change names, never keys.</param>
+    public static ResolvedApp Resolve(string identity, string kind, IReadOnlyDictionary<string, Spelling>? spellings = null)
     {
         var raw = identity.Trim();
 
@@ -656,7 +659,7 @@ public static partial class AppNames
 
         if (raw.Length == 0 || kind == "unknown") return new(UnknownKey, UnknownName, kind, UnknownKey, UnknownName);
 
-        var member = ResolveMember(raw, kind);
+        var member = ResolveMember(raw, kind, spellings);
         var family = FamilyOf.GetValueOrDefault(member.Key) ?? member.Family;
         return family is not null
             ? new(family, FamilyNames.GetValueOrDefault(family) ?? member.Name, kind, member.Key, member.Name)

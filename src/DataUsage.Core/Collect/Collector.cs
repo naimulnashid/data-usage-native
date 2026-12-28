@@ -211,6 +211,10 @@ public static class Collector
             // After the rows land: resolution needs the hours this run added.
             foreach (var note in NetworkNames.Resolve(db)) log.Write("network: " + note, "INFO");
 
+            // Names only, so a failure here never costs the run.
+            try { if (Naming.Spellings.Learn(db) is > 0 and var n) log.Write($"names: read {n} programs' own spelling", "OK"); }
+            catch (Microsoft.Data.Sqlite.SqliteException ex) { log.Write("names: " + ex.Message, "WARN"); }
+
             // Finish the log row BEFORE the backup, or every backup carries a
             // run frozen at 'running' - and a restored database then reports
             // the last success as older than it was.

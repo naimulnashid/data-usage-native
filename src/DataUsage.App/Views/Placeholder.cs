@@ -22,7 +22,7 @@ public static class Placeholder
     private const long GB = 1L << 30, MB = 1L << 20;
 
     private static readonly string[] Apps =
-        ["qBittorrent", "Microsoft Edge", "Google Drive", "Microsoft Teams", "Chrome", "Discord", "Node.js", "VS Code"];
+        ["qBittorrent", "Microsoft Edge", "Google Drive", "Microsoft Teams", "Google Chrome", "Discord", "Node.js", "VS Code"];
 
     private static string Day(int daysAgo) => DateOnly.FromDateTime(DateTime.Now).AddDays(-daysAgo).ToString("yyyy-MM-dd");
 

@@ -65,10 +65,63 @@ public class NameTests
         Assert.Equal(name, AppNames.Resolve(@"\device\harddiskvolume4\users\x\downloads\" + file, "path").DisplayName);
 
     [Fact]
+    public void AFilesOwnSpellingGivesBackItsCapitals()
+    {
+        const string path = @"\device\harddiskvolume4\tools\somecoolapp.exe";
+        static Dictionary<string, Spelling> Map(string file, string? product) => new() { [file.ToLowerInvariant()] = new(file, product) };
+        Assert.Equal("Somecoolapp", AppNames.Resolve(path, "path").DisplayName);
+        Assert.Equal("Some Cool App", AppNames.Resolve(path, "path", Map("SomeCoolApp.exe", null)).DisplayName);
+        // A product name is left as its maker wrote it.
+        Assert.Equal("SomeCool App", AppNames.Resolve(path, "path", Map("SomeCoolApp.exe", "SomeCool App")).DisplayName);
+        Assert.Equal("Somecoolapp", AppNames.Resolve(path, "path", Map("somecoolapp.exe", "somecoolapp")).DisplayName);
+        // Spelling changes names, never keys: the installer's too.
+        foreach (var file in new[] { "SomeCoolApp.exe", "CoolThingSetup.exe", "Cool-Tool-1.2.exe" })
+        {
+            var nt = @"\device\harddiskvolume4\tools\" + file.ToLowerInvariant();
+            Assert.Equal(AppNames.Resolve(nt, "path").GroupKey, AppNames.Resolve(nt, "path", Map(file, null)).GroupKey);
+        }
+        Assert.Equal("Cool Thing Setup", AppNames.Resolve(@"\x\coolthingsetup.exe", "path", Map("CoolThingSetup.exe", null)).DisplayName);
+    }
+
+    [Fact]
+    public void OnlyAProductNameWithTheFilesLettersIsUsed()
+    {
+        Assert.Equal("Data Usage", Spellings.ProductFor("DataUsage.exe", "Data Usage", "DataUsage"));
+        Assert.Equal("Quick Assist", Spellings.ProductFor("quickassist.exe", "Microsoft\u00ae Windows\u00ae Operating System", "Quick Assist"));
+        Assert.Null(Spellings.ProductFor("tool.exe", "A Suite Of Tools", null));
+        Assert.Null(Spellings.ProductFor("Notes.App.exe", "Notes.App", "Notes.App"));
+        var drives = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [@"\Device\HarddiskVolume4"] = "C:" };
+        Assert.Equal(@"C:\x\a.exe", Spellings.ToDosPath(@"\device\harddiskvolume4\x\a.exe", drives));
+        Assert.Null(Spellings.ToDosPath(@"\device\harddiskvolume9\x\a.exe", drives));
+        Assert.Null(Spellings.ToDosPath("System", drives));
+    }
+
+    [Fact]
     public void APackageReadsLikeANameToo()
     {
         Assert.Equal("Intel Arc Software", AppNames.Resolve("AppUp.IntelArcSoftware_26.18.2353.0_x64__8j3eq9eme6ctt", "appx").DisplayName);
         Assert.Equal("Notepad", AppNames.Resolve("Microsoft.WindowsNotepad_11.2607.14.0_x64__8wekyb3d8bbwe", "appx").DisplayName);
+    }
+
+    [Fact]
+    public void AHelperWearsItsAppsLogoUnlessItHasItsOwn()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "DataUsageNative-owner-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            foreach (var f in new[] { "VLC.svg", "Zen.svg", "Zen Setup.svg", "Windows.svg" }) File.WriteAllText(Path.Combine(dir, f), "");
+            var m = AppIcons.Map(dir, [("VLC Setup", "VLC Setup"), ("Zen Setup", "Zen Setup"), ("Mine", "VLC Updater"), ("Nothing Setup", "Nothing Setup")]);
+            Assert.EndsWith("VLC.svg", m["VLC Setup"].Path);
+            Assert.EndsWith("Zen Setup.svg", m["Zen Setup"].Path);
+            Assert.EndsWith("VLC.svg", m["Mine"].Path);
+            Assert.EndsWith("Windows.svg", m["COM Surrogate"].Path);
+            Assert.False(m.ContainsKey("nothingsetup"));
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
     }
 
     [Fact]
@@ -109,6 +162,11 @@ public class NameTests
             var file = Path.Combine(dir, "ssh.exe.png");
             File.WriteAllText(file, "");
             Assert.True(AppIcons.Map(dir).ContainsKey("SSH"));
+            // An app's own file wins over the mark it would share.
+            File.WriteAllText(Path.Combine(dir, "Windows.svg"), "");
+            File.WriteAllText(Path.Combine(dir, "Windows Search.svg"), "");
+            Assert.EndsWith("Windows Search.svg", AppIcons.Map(dir)["Windows Search"].Path);
+            Assert.EndsWith("Windows.svg", AppIcons.Map(dir)["Start Menu"].Path);
             Assert.True(AppIcons.IsNamedFor(file, "SSH"));
             Assert.False(AppIcons.IsNamedFor(file, "WSL"));
         }

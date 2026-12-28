@@ -49,6 +49,7 @@ public static class AppColors
         ["ASUS"] = "#00539B",
         ["Bitwarden"] = "#175DDC",
         ["Chrome"] = "#4285F4",
+        ["Google Chrome"] = "#4285F4",
         ["Codex"] = "#10A37F",
         ["Command Palette"] = "#8E8CD8",
         ["Connected Devices"] = "#5C7CFA",

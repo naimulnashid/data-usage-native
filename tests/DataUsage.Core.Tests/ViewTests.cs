@@ -157,7 +157,7 @@ public class ViewTests
         ]);
         var q = new UsageQueries(t.Path_);
         var current = q.AppNamesByKey();
-        Assert.Equal(RenameError.Taken, Renames.Save(t.Conn, "edge", "chrome", current, "Microsoft Edge").Error);
+        Assert.Equal(RenameError.Taken, Renames.Save(t.Conn, "edge", "google chrome", current, "Microsoft Edge").Error);
         Assert.Equal(RenameError.Reserved, Renames.Save(t.Conn, "edge", "Other", current, "Microsoft Edge").Error);
         Assert.Equal(RenameError.BadName, Renames.Save(t.Conn, "edge", new string('x', 61), current, "Microsoft Edge").Error);
         Assert.Equal(RenameError.UnknownApp, Renames.Save(t.Conn, "nope", "x", current, "x").Error);
@@ -180,9 +180,9 @@ public class ViewTests
             TestDb.Row("2026-09-01T10:01:00Z", 618, @"\device\harddiskvolume4\x\chrome.exe", 1, 10),
         ]);
         var q = new UsageQueries(t.Path_);
-        var chrome = q.AppNamesByKey().First(kv => kv.Value.Base == "Chrome").Key;
+        var chrome = q.AppNamesByKey().First(kv => kv.Value.Base == "Google Chrome").Key;
         Assert.Equal(RenameError.None, Renames.Save(t.Conn, "edge", "Edge", q.AppNamesByKey(), "Microsoft Edge").Error);
-        Assert.Equal(RenameError.None, Renames.Save(t.Conn, chrome, "Microsoft Edge", q.AppNamesByKey(), "Chrome").Error);
+        Assert.Equal(RenameError.None, Renames.Save(t.Conn, chrome, "Microsoft Edge", q.AppNamesByKey(), "Google Chrome").Error);
 
         // Back to its own name, by reset or by typing it: either way two apps would show it.
         Assert.Equal(RenameError.Taken, Renames.Save(t.Conn, "edge", "", q.AppNamesByKey(), "Microsoft Edge").Error);
@@ -190,7 +190,7 @@ public class ViewTests
         Assert.Equal("Edge", Renames.Read(t.Conn)["edge"]);
 
         // Free again once the other app lets go of it.
-        Assert.Equal(RenameError.None, Renames.Save(t.Conn, chrome, "", q.AppNamesByKey(), "Chrome").Error);
+        Assert.Equal(RenameError.None, Renames.Save(t.Conn, chrome, "", q.AppNamesByKey(), "Google Chrome").Error);
         Assert.Equal((RenameError.None, "Microsoft Edge"), Renames.Save(t.Conn, "edge", "", q.AppNamesByKey(), "Microsoft Edge"));
     }
 

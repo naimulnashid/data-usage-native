@@ -85,6 +85,7 @@ public sealed partial class UsageQueries(string databasePath, string? splitApp =
     {
         var renames = Renames.Read(db);
         var merges = AppPrefs.ReadMerges(db);
+        var spellings = Spellings.Read(db);
         Dictionary<string, ResolvedApp>? families = null;
         ResolvedApp? FamilyOf(string key)
         {
@@ -93,7 +94,7 @@ public sealed partial class UsageQueries(string databasePath, string? splitApp =
                 families = [];
                 foreach (var (i, k) in Rows(db, IdentitiesSql, r => (r.GetString(0), r.GetString(1))))
                 {
-                    var x = AppNames.Resolve(i, k);
+                    var x = AppNames.Resolve(i, k, spellings);
                     families.TryAdd(x.GroupKey, x);
                 }
             }
@@ -103,7 +104,7 @@ public sealed partial class UsageQueries(string databasePath, string? splitApp =
         return (identity, kind) =>
         {
             if (cache.TryGetValue((identity, kind), out var hit)) return hit;
-            var r = AppNames.Resolve(identity, kind);
+            var r = AppNames.Resolve(identity, kind, spellings);
             var family = merges.TryGetValue(r.GroupKey, out var into) && FamilyOf(into) is { } t ? t : r;
             var app = r with { GroupKey = family.GroupKey, DisplayName = family.DisplayName, Kind = family.Kind };
             var named = new Named(app, renames.GetValueOrDefault(family.GroupKey) ?? family.DisplayName, family.DisplayName,

@@ -18,7 +18,7 @@ public sealed class PrefsTests
         ]);
         var q = new UsageQueries(t.Path_);
         var names = q.AppNamesByKey();
-        return (t, q, names.First(kv => kv.Value.Base == "Chrome").Key, names.First(kv => kv.Value.Base == "Brave").Key);
+        return (t, q, names.First(kv => kv.Value.Base == "Google Chrome").Key, names.First(kv => kv.Value.Base == "Brave").Key);
     }
 
     [Fact]

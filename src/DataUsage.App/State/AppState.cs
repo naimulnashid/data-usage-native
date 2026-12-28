@@ -335,6 +335,7 @@ public sealed class AppState : IDisposable
                      "SELECT COUNT(*) || ':' || COALESCE(MAX(updated_at), '') FROM app_colors",
                      "SELECT COUNT(*) || ':' || COALESCE(MAX(hidden_at), '') FROM app_hidden",
                      "SELECT COUNT(*) || ':' || COALESCE(MAX(updated_at), '') FROM app_merges",
+                     "SELECT CAST(COUNT(*) AS TEXT) FROM exe_spellings",
                      // A phone upload drained from the inbox changes these and nothing above.
                      "SELECT COUNT(*) || ':' || COALESCE(MAX(id), 0) FROM android_sync_log",
                  })

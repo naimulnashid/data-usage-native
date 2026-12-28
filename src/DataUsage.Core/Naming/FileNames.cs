@@ -10,8 +10,9 @@ namespace DataUsage.Core.Naming;
 /// </summary>
 /// <remarks>
 /// <para>SRUM lowercases most paths, so <c>anydesk.exe</c> has lost the capital
-/// that would break or join its words. A name that needs one is listed, here
-/// or in <see cref="AppNames"/>; the rest get a capital per word.</para>
+/// that would break or join its words. <see cref="Spellings"/> reads them back
+/// from the file while it is on the PC; a file already gone gets a capital per
+/// word, unless it is listed here or in <see cref="AppNames"/>.</para>
 /// <para><b>An installer is "X Setup", one per product</b>: its file name carries
 /// the version, so each update used to add an app. It is a member of X only
 /// where a family says so.</para>
@@ -31,13 +32,13 @@ internal static partial class FileNames
         ["hwi64"] = "HWiNFO64",
         ["minimaxcode"] = "MiniMax Code",
         ["musicvault"] = "Music Vault",
-        ["nandwatch"] = "Nand Watch",
+        ["nandwatch"] = "NAND Watch",
         ["office"] = "Microsoft Office",
         ["onedrive"] = "OneDrive",
         ["opencodedesktop"] = "OpenCode",
         ["rogliveservice"] = "ROG Live Service",
         ["screentime"] = "Screen Time",
-        ["speedmeter"] = "Speed Meter",
+        ["speedmeter"] = "Internet Speed Meter",
         ["squirreltemp"] = "Squirrel",
         ["transcendelite"] = "Transcend Elite",
         ["usagecore"] = "AI Usage",
@@ -79,13 +80,18 @@ internal static partial class FileNames
     private static partial Regex TestRunner();
 
     /// <summary>Letters and digits only, lowercase: the same product however a file spells it.</summary>
-    private static string Letters(string s) => new string(s.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+    internal static string Letters(string s) => new string(s.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
 
-    private static string Stem(string file) => file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? file[..^4] : file;
+    internal static string Stem(string file) => file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? file[..^4] : file;
 
     /// <summary>A product's name from a file or folder stem.</summary>
-    public static string Product(string stem) =>
-        Products.GetValueOrDefault(Letters(stem)) ?? AppNames.KnownExe(stem.ToLowerInvariant() + ".exe") ?? Humanise(stem);
+    public static string Product(string stem) => Listed(stem) ?? Humanise(stem);
+
+    private static string? Listed(string stem) =>
+        Products.GetValueOrDefault(Letters(stem)) ?? AppNames.KnownExe(stem.ToLowerInvariant() + ".exe");
+
+    /// <summary>A program's own product name is left as written, unless it has no capital at all.</summary>
+    private static string Capital(string name) => name.Any(char.IsUpper) ? name : Humanise(name);
 
     /// <summary>Word breaks, no underscores, dashes or dots, a capital first.</summary>
     private static string Humanise(string s)
@@ -132,15 +138,15 @@ internal static partial class FileNames
     /// carries one too: such a file is a Setup only for a product known to be
     /// installed, or in an updater's folder.
     /// </remarks>
-    public static (string Key, string Name) Resolve(string path, string file)
+    public static (string Key, string Name) Resolve(string path, string file, Spelling? spelling = null)
     {
-        var stem = Stem(file);
+        var stem = Stem(spelling?.File ?? file);
         var temp = stem.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase);
         if (temp) stem = stem[..^4];
         if (temp && stem.TrimStart('_').StartsWith("unins", StringComparison.OrdinalIgnoreCase)) return ("uninstaller.exe", "Uninstaller");
         if (TestRunner().IsMatch(stem)) return (file.ToLowerInvariant(), Product(TestRunner().Replace(stem, "")) + " Tests");
 
-        var plain = (Key: file.ToLowerInvariant(), Name: Product(stem));
+        var plain = (Key: file.ToLowerInvariant(), Name: Listed(stem) ?? (spelling?.Product is { } own ? Capital(own) : Humanise(stem)));
         var tokens = TokenBreak().Split(stem.Replace("x86_64", "x64", StringComparison.OrdinalIgnoreCase)).Where(t => t.Length > 0).ToList();
         var cut = tokens.FindIndex(t => BuildToken().IsMatch(t));
         // "Windows Something" is a name.

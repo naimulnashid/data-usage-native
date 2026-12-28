@@ -155,6 +155,14 @@ public static class Schema
           PRIMARY KEY (device, app_key)
         );
 
+        -- How each program's own file spells its name: SRUM lowercases paths.
+        -- Looked up once, while the file exists. See Naming/Spellings.cs.
+        CREATE TABLE IF NOT EXISTS exe_spellings (
+          file     TEXT PRIMARY KEY,
+          spelling TEXT NOT NULL,
+          product  TEXT
+        );
+
         CREATE TABLE IF NOT EXISTS app_merges (
           device     TEXT NOT NULL,
           app_key    TEXT NOT NULL,

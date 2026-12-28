@@ -392,7 +392,8 @@ public static class Program
         cmd.CommandText = "SELECT DISTINCT app_identity, app_kind FROM usage_records WHERE is_aggregate = 0";
         var ids = new List<(string, string)>();
         using (var r = cmd.ExecuteReader()) while (r.Read()) ids.Add((r.GetString(0), r.GetString(1)));
-        var resolved = ids.Select(x => AppNames.Resolve(x.Item1, x.Item2)).ToList();
+        var spellings = Spellings.Read(db);
+        var resolved = ids.Select(x => AppNames.Resolve(x.Item1, x.Item2, spellings)).ToList();
         Console.WriteLine($"{ids.Count} raw identities -> {resolved.Select(r => r.MemberKey).Distinct().Count()} members -> {resolved.Select(r => r.GroupKey).Distinct().Count()} families");
         var clashes = resolved.GroupBy(r => r.DisplayName).Where(g => g.Select(r => r.GroupKey).Distinct().Count() > 1).ToList();
         foreach (var g in clashes) Console.WriteLine($"  DUPLICATE NAME '{g.Key}': {string.Join(", ", g.Select(r => r.GroupKey).Distinct())}");
