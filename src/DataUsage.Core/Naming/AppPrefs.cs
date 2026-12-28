@@ -36,6 +36,25 @@ public static class AppPrefs
     public static Dictionary<string, string> ReadMerges(SqliteConnection db, string device = Renames.Device) =>
         ReadPairs(db, "SELECT app_key, into_key FROM app_merges WHERE device = $d", device);
 
+    /// <summary>
+    /// Bring this PC's renames, colours, hides and merges over to the keys
+    /// <see cref="AppNames"/> gives now (version 5, 0.12.0). The caller holds
+    /// the transaction. A choice already stored under the new key wins.
+    /// </summary>
+    public static void MoveKeys(SqliteConnection db)
+    {
+        const string device = Renames.Device;
+        foreach (var (table, column) in new[] { ("app_renames", "app_key"), ("app_colors", "app_key"), ("app_hidden", "app_key"), ("app_merges", "app_key"), ("app_merges", "into_key") })
+            foreach (var old in ReadPairs(db, $"SELECT DISTINCT {column}, {column} FROM {table} WHERE device = $d", device).Keys)
+            {
+                var now = AppNames.CurrentKey(old);
+                if (now == old) continue;
+                UsageDb.Exec(db, $"UPDATE OR IGNORE {table} SET {column} = $n WHERE device = $d AND {column} = $o", ("$n", now), ("$d", device), ("$o", old));
+                UsageDb.Exec(db, $"DELETE FROM {table} WHERE device = $d AND {column} = $o", ("$d", device), ("$o", old));
+            }
+        UsageDb.Exec(db, "DELETE FROM app_merges WHERE device = $d AND app_key = into_key", ("$d", device));
+    }
+
     /// <summary>Family keys hidden from the By App page.</summary>
     public static HashSet<string> ReadHidden(SqliteConnection db, string device = Renames.Device) =>
         [.. ReadPairs(db, "SELECT app_key, app_key FROM app_hidden WHERE device = $d", device).Keys];

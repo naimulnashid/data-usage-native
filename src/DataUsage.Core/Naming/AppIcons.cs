@@ -75,6 +75,7 @@ public static class AppIcons
         ["Edge Updater"] = "Microsoft Edge",
         ["Brave Updater"] = "Brave",
         ["Bitwarden Installer"] = "Bitwarden",
+        ["Bitwarden Setup"] = "Bitwarden",
         ["Android Emulator (QEMU)"] = "Android Studio",
         ["Antigravity IDE"] = "Antigravity",
         ["Antigravity Language Server"] = "Antigravity",
@@ -107,7 +108,7 @@ public static class AppIcons
         ["ASUS Software Manager Agent"] = "ASUS",
         ["ASUS Update"] = "ASUS",
         ["ASUS Verify"] = "ASUS",
-        ["ASUS PC Assistant"] = "ASUS",
+        ["MyASUS"] = "ASUS",
         ["Armoury Crate"] = "ASUS",
         ["ASUS App Service"] = "ASUS",
         ["ROG Live Service"] = "ASUS",
@@ -152,10 +153,25 @@ public static class AppIcons
         foreach (var (stem, icon) in byStem) map[stem] = icon;
         foreach (var (name, stem) in Aliases)
             if (byStem.TryGetValue(stem, out var icon)) map[name] = icon;
+        // A logo set before 0.12.0 is named for the raw file ("ssh.exe").
+        foreach (var (stem, icon) in byStem)
+            if (NameOfExe(stem) is { } name) map.TryAdd(name, icon);
         foreach (var (name, @base) in renamed ?? [])
             if (!string.Equals(name, @base, StringComparison.OrdinalIgnoreCase) && !map.ContainsKey(name) && map.TryGetValue(@base, out var from))
                 map[name] = from;
         return map;
+    }
+
+    private static string? NameOfExe(string stem) =>
+        stem.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? AppNames.Resolve(@"\" + stem, "path").DisplayName : null;
+
+    /// <summary>Whether a logo file is this app's own, by its name or by its raw file name.</summary>
+    public static bool IsNamedFor(string file, string displayName)
+    {
+        if (!Renderable.Contains(Path.GetExtension(file))) return false;
+        var stem = Path.GetFileNameWithoutExtension(file);
+        return string.Equals(stem, FileStemFor(displayName), StringComparison.OrdinalIgnoreCase)
+            || string.Equals(NameOfExe(stem), displayName, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>A file name for a logo set from the app: the display name, made safe.</summary>

@@ -1,3 +1,4 @@
+using DataUsage.Core.Data;
 using DataUsage.Core.Naming;
 
 namespace DataUsage.Core.Tests;
@@ -39,6 +40,82 @@ public class NameTests
         Assert.Equal("visual-studio", vs.GroupKey);
         Assert.Equal("nvidia", nv.GroupKey);
         Assert.Equal(@"thing\setup.exe", other.GroupKey);
+        Assert.Equal("Thing Setup", other.DisplayName);
+        Assert.Equal("Transcend Elite Updater", AppNames.Resolve(@"\device\harddiskvolume4\program files (x86)\transcend\transcendelite\update.exe", "path").DisplayName);
+        // A folder made up for one run names nothing, and must not be a new app each time.
+        var random = AppNames.Resolve(@"\device\harddiskvolume4\users\x\appdata\local\temp\7zs888c3c0a\setup.exe", "path");
+        Assert.Equal(("setup.exe", "Setup"), (random.GroupKey, random.DisplayName));
+    }
+
+    [Theory]
+    [InlineData("anydesk.exe", "AnyDesk")]
+    [InlineData("ssh.exe", "SSH")]
+    [InlineData("deepseek harness.exe", "DeepSeek Harness")]
+    [InlineData("some-new_tool.exe", "Some New Tool")]
+    [InlineData("rufus-4.5.exe", "Rufus")]
+    [InlineData("SomeThingNew.exe", "Some Thing New")]
+    [InlineData("datausage.core.tests.exe", "Data Usage Tests")]
+    [InlineData("bcuninstaller_6.3.0_setup.tmp", "BCUninstaller Setup")]
+    [InlineData("officesetup.exe", "Microsoft Office Setup")]
+    [InlineData("whatsapp installer.exe", "WhatsApp Setup")]
+    [InlineData("codex installer.exe", "Codex Setup")]
+    [InlineData("vlc-3.0.24-win64.exe", "VLC Setup")]
+    [InlineData("windowsdesktop-runtime-8.0.30-win-x64.exe", ".NET Desktop Runtime Setup")]
+    public void AFileNameReadsLikeAName(string file, string name) =>
+        Assert.Equal(name, AppNames.Resolve(@"\device\harddiskvolume4\users\x\downloads\" + file, "path").DisplayName);
+
+    [Fact]
+    public void APackageReadsLikeANameToo()
+    {
+        Assert.Equal("Intel Arc Software", AppNames.Resolve("AppUp.IntelArcSoftware_26.18.2353.0_x64__8j3eq9eme6ctt", "appx").DisplayName);
+        Assert.Equal("Notepad", AppNames.Resolve("Microsoft.WindowsNotepad_11.2607.14.0_x64__8wekyb3d8bbwe", "appx").DisplayName);
+    }
+
+    [Fact]
+    public void AnInstallerIsOneAppAcrossVersionsAndNeverTheProgram()
+    {
+        static string Key(string file) => AppNames.Resolve(@"\device\harddiskvolume4\users\x\downloads\" + file, "path").GroupKey;
+        Assert.Equal(Key("bcuninstaller_6.2.0_setup.tmp"), Key("bcuninstaller_6.3.0_setup.tmp"));
+        Assert.NotEqual(Key("bcuninstaller.exe"), Key("bcuninstaller_6.3.0_setup.tmp"));
+        Assert.Equal("bitwarden", Key(@"bitwarden-installer-2026.6.0.exe"));
+    }
+
+    [Fact]
+    public void ChoicesStoredUnderAnOlderKeyMoveOnce()
+    {
+        foreach (var same in new[] { "chrome.exe", "android.exe", "claude", "svc:dosvc", @"thing\setup.exe", "appx:microsoft.paint", "setup:hermes", "update.exe" })
+            Assert.Equal(same, AppNames.CurrentKey(same));
+
+        using var db = new TestDb();
+        UsageDb.Exec(db.Conn, """
+            INSERT INTO app_merges (device, app_key, into_key, updated_at) VALUES
+              ('windows', 'bcuninstaller_6.2.0_setup.tmp', 'bcuninstaller.exe', 'x'),
+              ('windows', 'bcuninstaller_6.3.0_setup.tmp', 'bcuninstaller.exe', 'x'),
+              ('windows', 'adb.exe', 'android-studio', 'x'),
+              ('phone', 'hermes-setup.exe', 'other', 'x')
+            """);
+        AppPrefs.MoveKeys(db.Conn);
+        Assert.Equal(new Dictionary<string, string> { ["setup:bcuninstaller"] = "bcuninstaller.exe", ["adb.exe"] = "android-studio" }, AppPrefs.ReadMerges(db.Conn));
+        Assert.Single(AppPrefs.ReadMerges(db.Conn, "phone"));
+    }
+
+    [Fact]
+    public void ALogoNamedForTheRawFileIsStillFound()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "DataUsageNative-logos-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var file = Path.Combine(dir, "ssh.exe.png");
+            File.WriteAllText(file, "");
+            Assert.True(AppIcons.Map(dir).ContainsKey("SSH"));
+            Assert.True(AppIcons.IsNamedFor(file, "SSH"));
+            Assert.False(AppIcons.IsNamedFor(file, "WSL"));
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
     }
 
     [Fact]

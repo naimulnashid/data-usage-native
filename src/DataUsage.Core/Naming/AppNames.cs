@@ -48,7 +48,7 @@ public static partial class AppNames
     /// Proper names for executables, by lowercase basename. SRUM lowercases
     /// most paths and Windows reads real casing from file metadata, which is
     /// not available - so without this the list says <c>googledrivefs.exe</c>.
-    /// Falls back to the raw basename.
+    /// <see cref="FileNames"/> makes a name for the rest.
     /// </summary>
     private static readonly Dictionary<string, string> KnownExeNames = new()
     {
@@ -162,7 +162,92 @@ public static partial class AppNames
         ["sihclient.exe"] = "Windows Server-Initiated Healing",
         ["apphostregistrationverifier.exe"] = "App Host Verifier",
         ["updater.exe"] = "Google Updater",
+
+        // Tools named for their command
+        ["ssh.exe"] = "SSH",
+        ["yt-dlp.exe"] = "yt-dlp",
+        ["wsl.exe"] = "WSL",
+        ["wslhost.exe"] = "WSL Host",
+        ["agy.exe"] = "Antigravity CLI",
+        ["zen.exe"] = "Zen",
+        ["pip.exe"] = "pip",
+        ["android.exe"] = "Android SDK Tools",
+        ["android-cli.exe"] = "Android CLI",
+        ["adb.exe"] = "Android Debug Bridge",
+        ["git.exe"] = "Git CLI",
+        ["git-lfs.exe"] = "Git LFS",
+        ["openssl.exe"] = "OpenSSL",
+        ["vercel.exe"] = "Vercel CLI",
+        ["supabase.exe"] = "Supabase CLI",
+        ["copilot.exe"] = "GitHub Copilot CLI",
+        ["copilot-runtime.exe"] = "GitHub Copilot Runtime",
+        ["schema-engine-windows.exe"] = "Prisma Schema Engine",
+        ["vsce-sign.exe"] = "VS Code Extension Signing",
+        ["microsoft.codeanalysis.languageserver.exe"] = "C# Language Server",
+        ["signtool.exe"] = "SignTool",
+        ["srumecmd.exe"] = "SrumECmd",
+        ["chrome-headless-shell.exe"] = "Chrome Headless",
+        ["python3.14.exe"] = "Python 3.14",
+        ["pwsh.exe"] = "PowerShell 7",
+
+        // Apps whose file name is not their name
+        ["anydesk.exe"] = "AnyDesk",
+        ["bcuninstaller.exe"] = "BCUninstaller",
+        ["gemini.exe"] = "Gemini",
+        ["hermes.exe"] = "Hermes",
+        ["hwinfo64.exe"] = "HWiNFO64",
+        ["kimi-webbridge.exe"] = "Kimi WebBridge",
+        ["paraview.exe"] = "ParaView",
+        ["powertoys.settings.exe"] = "PowerToys Settings",
+        ["quick-look.exe"] = "Quick Look",
+        ["resolve.exe"] = "DaVinci Resolve",
+        ["sharex.exe"] = "ShareX",
+        ["soffice.bin"] = "LibreOffice",
+        ["studio-exporter-service.exe"] = "Insta360 Exporter",
+        ["studio-thumbnail-service.exe"] = "Insta360 Thumbnails",
+        ["otbservice.exe"] = "Transcend Elite Service",
+
+        // Office
+        ["protocolhandler.exe"] = "Office Link Handler",
+        ["capture.exe"] = "Office Capture",
+        ["olicenseheartbeat.exe"] = "Office Licensing",
+        ["microsoft.sharepoint.exe"] = "Microsoft SharePoint",
+
+        // ASUS
+        ["asus_framework.exe"] = "ASUS Framework",
+        ["asusosd.exe"] = "ASUS OSD",
+        ["asussurvey.exe"] = "ASUS Survey",
+        ["asussystemanalysis.exe"] = "ASUS System Analysis",
+        ["get-appxversion.exe"] = "ASUS App Version Check",
+        ["armourycrate.usersessionhelper.exe"] = "Armoury Crate Helper",
+        ["armourysocketserver.exe"] = "Armoury Crate Socket Server",
+
+        // Windows components, from their own descriptions
+        ["appidcertstorecheck.exe"] = "AppID Certificate Check",
+        ["bitlockerdeviceencryption.exe"] = "BitLocker Device Encryption",
+        ["cloudexperiencehostbroker.exe"] = "Cloud Experience Host Broker",
+        ["cmd.exe"] = "Command Prompt",
+        ["dashost.exe"] = "Device Association Host",
+        ["dllhost.exe"] = "COM Surrogate",
+        ["dxgiadaptercache.exe"] = "DXGI Adapter Cache",
+        ["facefoduninstaller.exe"] = "Windows Hello Face Uninstaller",
+        ["lsass.exe"] = "Local Security Authority",
+        ["mmc.exe"] = "Microsoft Management Console",
+        ["mpcmdrun.exe"] = "Microsoft Defender Command Line",
+        ["mrt.exe"] = "Malicious Software Removal Tool",
+        ["msiexec.exe"] = "Windows Installer",
+        ["nslookup.exe"] = "nslookup",
+        ["openconsole.exe"] = "Console Host",
+        ["openwith.exe"] = "Open With",
+        ["pickerhost.exe"] = "File Picker",
+        ["rundll32.exe"] = "Windows Host Process",
+        ["ruximih.exe"] = "Windows Update Interaction",
+        ["ucconfigtask.exe"] = "UC Configuration Task",
+        ["waasmedicagent.exe"] = "Update Medic Agent",
+        ["wuaucltcore.exe"] = "Windows Update Client",
     };
+
+    internal static string? KnownExe(string basename) => KnownExeNames.GetValueOrDefault(basename);
 
     /// <summary>
     /// AppX names, by package family name with the version stripped. Two are
@@ -205,7 +290,14 @@ public static partial class AppNames
         ["microsoftwindows.crossdevice"] = "Cross Device",
         ["dolbylaboratories.dolbyaccess"] = "Dolby Access",
         ["5319275a.whatsappdesktop"] = "WhatsApp",
-        ["b9eced6f.asuspcassistant"] = "ASUS PC Assistant",
+        ["b9eced6f.asuspcassistant"] = "MyASUS",
+        ["microsoft.windowsnotepad"] = "Notepad",
+        ["microsoft.windowsalarms"] = "Clock",
+        ["microsoft.screensketch"] = "Snipping Tool",
+        ["microsoft.microsoftstickynotes"] = "Sticky Notes",
+        ["microsoft.windowscommunicationsapps"] = "Mail and Calendar",
+        ["winrar.shellextension"] = "WinRAR",
+        ["b9eced6f.glidex"] = "GlideX",
         ["b9eced6f.armourycrate"] = "Armoury Crate",
     };
 
@@ -241,6 +333,25 @@ public static partial class AppNames
         ["system"] = "System",
         ["rog live service"] = "ROG Live Service",
         ["asusappservice"] = "ASUS App Service",
+        ["appinfo"] = "Application Information",
+        ["armourycrateservice"] = "Armoury Crate Service",
+        ["asussystemanalysis"] = "ASUS System Analysis Service",
+        ["camsvc"] = "Capability Access Manager",
+        ["clicktorunsvc"] = "Office Click-to-Run Service",
+        ["discordsystemhelper"] = "Discord System Helper",
+        ["dsmsvc"] = "Device Setup Manager",
+        ["fdphost"] = "Function Discovery Host",
+        ["fdrespub"] = "Function Discovery Publication",
+        ["gamingservices"] = "Gaming Services Host",
+        ["glidexservice"] = "GlideX Service",
+        ["googleupdaterinternalservice"] = "Google Updater Internal",
+        ["lxpsvc"] = "Language Experience Service",
+        ["msiserver"] = "Windows Installer Service",
+        ["pushtoinstall"] = "Push to Install",
+        ["tokenbroker"] = "Web Account Manager",
+        ["w32time"] = "Windows Time",
+        ["webthreatdefsvc"] = "Web Threat Defense",
+        ["wslservice"] = "WSL Service",
         ["windows.immersivecontrolpanel"] = "Settings",
         ["microsoft.windows.contentdeliverymanager"] = "Content Delivery Manager",
         ["microsoft.windows.cloudexperiencehost"] = "Cloud Experience Host",
@@ -456,12 +567,6 @@ public static partial class AppNames
         return parts.Length > 0 ? parts[^1] : p;
     }
 
-    private static string ParentDir(string p)
-    {
-        var parts = Segments(p);
-        return parts.Length > 1 ? parts[^2] : "";
-    }
-
     /// <summary><c>OpenAI.Codex_26.814.5517.0_x64__2p2nqsd0c76g0</c> to <c>openai.codex</c>.</summary>
     private static string AppxPackageName(string identity)
     {
@@ -506,25 +611,38 @@ public static partial class AppNames
                 var generic = PathVendors.FirstOrDefault(v => v.Test.IsMatch(raw));
                 if (generic.Test is not null) return new($"{generic.Family}:{base_}", generic.Name, generic.Family);
                 // No vendor known: key on the directory so two unrelated
-                // installers do not merge into one row called "setup.exe".
-                var dir = ParentDir(raw).ToLowerInvariant();
-                return new(dir.Length > 0 ? $"{dir}\\{base_}" : base_, Basename(raw));
+                // installers do not merge into one row. One made up for the
+                // run (a hash, TEMP) names nothing, and would be a new app each time.
+                var dir = FileNames.OwnerFolder(raw);
+                return new(dir.Length > 0 ? $"{dir.ToLowerInvariant()}\\{base_}" : base_, FileNames.Generic(base_, dir));
             }
 
             var vendor = PathVendors.FirstOrDefault(v => v.Test.IsMatch(raw));
-            return new(base_, KnownExeNames.GetValueOrDefault(base_) ?? Basename(raw), vendor.Test is null ? null : vendor.Family);
+            var family = vendor.Test is null ? null : vendor.Family;
+            if (KnownExeNames.GetValueOrDefault(base_) is { } known) return new(base_, known, family);
+            var (key_, name) = FileNames.Resolve(raw, Basename(raw));
+            return new(key_, name, family);
         }
 
         if (kind == "appx")
         {
             var pkg = AppxPackageName(raw);
-            return new($"appx:{pkg}", AppxKnownNames.GetValueOrDefault(pkg) ?? pkg.Split('.')[^1]);
+            return new($"appx:{pkg}", AppxKnownNames.GetValueOrDefault(pkg) ?? FileNames.Product(raw.Split('_')[0].Split('.')[^1]));
         }
 
         var stripped = NormaliseService(raw);
         var key = stripped.ToLowerInvariant();
         return new($"svc:{key}", ServiceKnownNames.GetValueOrDefault(key) ?? stripped);
     }
+
+    /// <summary>
+    /// A family key stored by an earlier version (a rename, colour, hide or
+    /// merge), as it is now: only an installer's has changed (0.12.0).
+    /// </summary>
+    public static string CurrentKey(string key) =>
+        !key.Contains('\\') && !key.Contains(':') && (key.EndsWith(".exe", StringComparison.Ordinal) || key.EndsWith(".tmp", StringComparison.Ordinal))
+            ? Resolve(@"\" + key, "path").GroupKey
+            : key;
 
     public static ResolvedApp Resolve(string identity, string kind)
     {

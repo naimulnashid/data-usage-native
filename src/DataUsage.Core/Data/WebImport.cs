@@ -75,6 +75,8 @@ public static class WebImport
 
             var renames = Exec(target, tx, "INSERT OR IGNORE INTO app_renames SELECT device, app_key, name, updated_at FROM web.app_renames WHERE device = 'windows'");
             tx.Commit();
+            // The web dashboard names keys the way this app did before 0.12.0.
+            Naming.AppPrefs.MoveKeys(target);
 
             UsageDb.SetMeta(target, "imported_from_web", UsageDb.NowIso());
             return new ImportResult(rows, rowsNew, runs, observations, names, renames);

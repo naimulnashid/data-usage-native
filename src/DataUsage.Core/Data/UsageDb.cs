@@ -51,8 +51,30 @@ public static class UsageDb
         conn.Open();
         Exec(conn, "PRAGMA busy_timeout = 10000;");
         Exec(conn, Schema.Sql);
-        Exec(conn, "INSERT INTO meta(key, value) VALUES('schema_version', $v) ON CONFLICT(key) DO UPDATE SET value = excluded.value", ("$v", Schema.Version.ToString(CultureInfo.InvariantCulture)));
+        if (StoredVersion(conn) is var stored && stored != Schema.Version)
+        {
+            // Two processes can open the first time at once: the version is read again under the write lock.
+            Exec(conn, "BEGIN IMMEDIATE");
+            try
+            {
+                if (StoredVersion(conn) is > 0 and < 5) Naming.AppPrefs.MoveKeys(conn);
+                SetMeta(conn, "schema_version", Schema.Version.ToString(CultureInfo.InvariantCulture));
+                Exec(conn, "COMMIT");
+            }
+            catch
+            {
+                Exec(conn, "ROLLBACK");
+                throw;
+            }
+        }
         return conn;
+    }
+
+    private static int StoredVersion(SqliteConnection conn)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT value FROM meta WHERE key = 'schema_version'";
+        return int.TryParse(cmd.ExecuteScalar() as string, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : 0;
     }
 
     /// <summary>

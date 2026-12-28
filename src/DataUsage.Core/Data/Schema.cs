@@ -8,7 +8,7 @@ namespace DataUsage.Core.Data;
 /// </summary>
 public static class Schema
 {
-    public const int Version = 4;
+    public const int Version = 5;
 
     public const string Sql = """
         PRAGMA journal_mode = WAL;

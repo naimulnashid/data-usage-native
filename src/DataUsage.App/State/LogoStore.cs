@@ -61,20 +61,13 @@ public sealed class LogoStore(DispatcherQueue ui) : IDisposable
     public void RemoveLogo(string displayName)
     {
         if (Folder is null || !Directory.Exists(Folder)) return;
-        var stem = AppIcons.FileStemFor(displayName);
         foreach (var file in Directory.EnumerateFiles(Folder))
-        {
-            if (string.Equals(Path.GetFileNameWithoutExtension(file), stem, StringComparison.OrdinalIgnoreCase)
-                && AppIcons.Renderable.Contains(Path.GetExtension(file)))
-                File.Delete(file);
-        }
+            if (AppIcons.IsNamedFor(file, displayName)) File.Delete(file);
     }
 
     /// <summary>Whether a file named for this app exists (as opposed to an alias's shared mark).</summary>
     public bool HasOwnLogo(string displayName) =>
-        Folder is not null && Directory.Exists(Folder) && Directory.EnumerateFiles(Folder).Any(f =>
-            string.Equals(Path.GetFileNameWithoutExtension(f), AppIcons.FileStemFor(displayName), StringComparison.OrdinalIgnoreCase)
-            && AppIcons.Renderable.Contains(Path.GetExtension(f)));
+        Folder is not null && Directory.Exists(Folder) && Directory.EnumerateFiles(Folder).Any(f => AppIcons.IsNamedFor(f, displayName));
 
     /// <summary>Copies every supported image from a folder. Existing files are replaced.</summary>
     public int Import(string folder)
