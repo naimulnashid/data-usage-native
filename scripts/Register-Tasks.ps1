@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-  Registers (or removes) the app's two scheduled tasks. MUST RUN ELEVATED.
-  Install.ps1 and Uninstall.ps1 start it for you, behind one UAC prompt.
+  Registers the app's two scheduled tasks. MUST RUN ELEVATED: Install.ps1
+  starts it for you, behind one UAC prompt. Uninstall.ps1 removes both.
 
 .DESCRIPTION
   TWO TASKS, SPLIT BY PRIVILEGE
@@ -52,14 +52,15 @@ param(
   [string]$Exe,
   [string]$UserSid,
   [string]$ExportDir,
-  [string]$SnapshotRoot = (Join-Path $env:ProgramData 'Data Usage Native'),
-  [switch]$Unregister
+  [string]$SnapshotRoot = (Join-Path $env:ProgramData 'Data Usage Native')
 )
 $ErrorActionPreference = 'Stop'
 
 $collectorTask = 'Data Usage Native Collector'
 $snapshotTask = 'Data Usage Native Snapshot'
 $root = [IO.Path]::GetFullPath($SnapshotRoot)
+# Everything in it is deleted below.
+if (-not (Split-Path $root -Parent)) { throw "-SnapshotRoot cannot be a whole drive ($root)." }
 $work = Join-Path $root 'work'
 $sys = Join-Path $env:SystemRoot 'System32'
 $admins = [Security.Principal.SecurityIdentifier]'S-1-5-32-544'
@@ -84,25 +85,11 @@ function Get-RegisteredRoot {
   $dir = if ($task) { $task.Actions | Select-Object -First 1 -ExpandProperty WorkingDirectory } else { $null }
   if (-not $dir -or (Split-Path $dir -Leaf) -ne 'work') { return $null }
   $parent = Split-Path $dir -Parent
+  if (-not (Split-Path $parent -Parent)) { return $null }
   if (-not (Test-Path -LiteralPath $parent)) { return $null }
   $owner = (Get-Acl -LiteralPath $parent).GetOwner([Security.Principal.SecurityIdentifier])
   if ($owner -ne $admins) { return $null }
   return [IO.Path]::GetFullPath($parent)
-}
-
-if ($Unregister) {
-  $registered = Get-RegisteredRoot
-  foreach ($name in @($collectorTask, $snapshotTask)) {
-    if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) {
-      Unregister-ScheduledTask -TaskName $name -Confirm:$false
-      Write-Host "Removed scheduled task '$name'."
-    }
-  }
-  foreach ($dir in @($root, $registered) | Where-Object { $_ } | Select-Object -Unique) {
-    Remove-Root $dir
-    Write-Host "Removed $dir."
-  }
-  exit 0
 }
 
 if (-not $Exe -or -not (Test-Path -LiteralPath $Exe)) { throw "The app is not at '$Exe'." }

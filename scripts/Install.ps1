@@ -98,7 +98,7 @@ if (-not (Test-Path (Join-Path $staging 'DataUsage.pri'))) {
 Install-Folder -Folder $target -Fill {
   param($into)
   Copy-Item (Join-Path $staging '*') $into -Recurse -Force
-  foreach ($script in 'Uninstall.ps1', 'Register-Tasks.ps1') { Copy-Item (Join-Path $PSScriptRoot $script) (Join-Path $into $script) -Force }
+  Copy-Item (Join-Path $PSScriptRoot 'Uninstall.ps1') (Join-Path $into 'Uninstall.ps1') -Force
   # Explorer marks every file it extracts from a downloaded zip as downloaded,
   # and SmartScreen then stops the app at each launch. Running this script is
   # the decision to install it, as it is for any installer: clear the mark on
@@ -165,7 +165,9 @@ if (Test-Path $location) {
 # ---- 5. The scheduled tasks (the UAC prompt) ----------------------------------------
 if (-not $SkipTasks) {
   $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-  $register = Join-Path $target 'Register-Tasks.ps1'
+  # From beside this script, not a copy in the program folder: one less place
+  # where what is about to run as administrator could be changed.
+  $register = Join-Path $PSScriptRoot 'Register-Tasks.ps1'
   Write-Host 'Registering the scheduled tasks (Windows will ask for administrator approval)...'
   $elevated = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$register`"", '-Exe', "`"$exe`"", '-UserSid', $sid)
   # The exported definitions are a record kept in a clone; a release zip has

@@ -36,15 +36,13 @@ $localDir = Join-Path $env:LOCALAPPDATA 'Data Usage Native'
 # Running from inside the folder about to be deleted: continue from a copy.
 if ($PSCommandPath -and $PSCommandPath.StartsWith($target, [StringComparison]::OrdinalIgnoreCase)) {
   $copy = Join-Path $env:TEMP "DataUsage-Uninstall-$PID.ps1"
-  $registerCopy = Join-Path $env:TEMP "DataUsage-Register-$PID.ps1"
   Copy-Item $PSCommandPath $copy -Force
-  Copy-Item (Join-Path $target 'Register-Tasks.ps1') $registerCopy -Force -ErrorAction SilentlyContinue
   $forward = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$copy`"")
   if ($RemoveData) { $forward += '-RemoveData' }
   if ($Quiet) { $forward += '-Quiet' }
   Set-Location $env:TEMP
   $p = Start-Process powershell.exe -ArgumentList $forward -Wait -PassThru
-  Remove-Item $copy, $registerCopy -Force -ErrorAction SilentlyContinue
+  Remove-Item $copy -Force -ErrorAction SilentlyContinue
   exit $p.ExitCode
 }
 
@@ -57,16 +55,36 @@ try {
       $_.WaitForExit(5000) | Out-Null
     }
 
-  # The tasks, elevated. Register-Tasks.ps1 sits beside this script, in the
-  # repo's scripts\ or (handed over from the program folder) in %TEMP%.
-  $register = @((Join-Path $PSScriptRoot 'Register-Tasks.ps1'), (Join-Path $env:TEMP ($([IO.Path]::GetFileName($PSCommandPath)) -replace 'Uninstall', 'Register'))) |
-    Where-Object { Test-Path $_ } | Select-Object -First 1
-  $tasks = @(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -like 'Data Usage Native *' })
+  # The tasks and the snapshot folder, elevated. The step is given whole here,
+  # never as a script file: a file in the user's folders could be changed
+  # before the prompt. The folder is the one the snapshot task writes under
+  # (its working directory, less "work"), or the default. Only a folder
+  # Administrators or SYSTEM own is removed, never a drive's root, with rd,
+  # which removes a junction instead of following it. No double quotes inside,
+  # and no Get-Acl: its module does not load when PowerShell 7 started this.
+  $collectorTask = 'Data Usage Native Collector'
+  $snapshotTask = 'Data Usage Native Snapshot'
+  $tasks = @($collectorTask, $snapshotTask | Where-Object { Get-ScheduledTask -TaskName $_ -ErrorAction SilentlyContinue })
   if ($tasks.Count -gt 0 -or (Test-Path (Join-Path $env:ProgramData 'Data Usage Native'))) {
-    if (-not $register) { throw 'Register-Tasks.ps1 is missing, so the scheduled tasks cannot be removed. Remove "Data Usage Native Collector" and "Data Usage Native Snapshot" in Task Scheduler.' }
+    $remove = @(
+      "`$ErrorActionPreference = 'Stop';",
+      "`$dirs = @(Join-Path `$env:ProgramData 'Data Usage Native');",
+      "`$task = Get-ScheduledTask -TaskName '$snapshotTask' -ErrorAction SilentlyContinue;",
+      "if (`$task) { `$work = [string]@(`$task.Actions)[0].WorkingDirectory; if (`$work -and (Split-Path `$work -Leaf) -eq 'work') { `$dirs += Split-Path `$work -Parent } };",
+      "foreach (`$name in '$collectorTask', '$snapshotTask') {",
+      "  if (Get-ScheduledTask -TaskName `$name -ErrorAction SilentlyContinue) { Unregister-ScheduledTask -TaskName `$name -Confirm:`$false }",
+      "};",
+      "foreach (`$dir in `$dirs) {",
+      "  if (-not (Test-Path -LiteralPath `$dir) -or -not (Split-Path `$dir -Parent)) { continue };",
+      "  if ([IO.Directory]::GetAccessControl(`$dir).GetOwner([Security.Principal.SecurityIdentifier]).Value -notin 'S-1-5-32-544', 'S-1-5-18') { continue };",
+      "  & cmd.exe /d /c rd /s /q `$dir;",
+      "  if (Test-Path -LiteralPath `$dir) { exit 1 }",
+      "};",
+      "exit 0"
+    ) -join ' '
     Write-Host 'Removing the scheduled tasks (Windows will ask for administrator approval)...'
-    $p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$register`"", '-Unregister')
-    if ($p.ExitCode -ne 0) { throw "Removing the scheduled tasks failed (exit $($p.ExitCode))." }
+    $p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', "`"$remove`"")
+    if ($p.ExitCode -ne 0) { throw "Removing the scheduled tasks failed (exit $($p.ExitCode)). Remove '$collectorTask' and '$snapshotTask' in Task Scheduler." }
   }
 
   if (Test-Path $shortcut) { Remove-Item $shortcut -Force }
