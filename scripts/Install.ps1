@@ -23,7 +23,7 @@
      data folder's drive, or %ProgramData% when that is the system drive or
      not NTFS. The
      collector's scratch follows the same rule (AppPaths.ScratchDir), so the
-     hourly 99 MB copies stay off C: and its System Restore shadow copies.
+     99 MB copies stay off C: and its System Restore shadow copies.
 
   Re-running updates the installed copy and re-registers the tasks. After a
   Windows reset, re-running it is the whole recovery: point -DataDir at the

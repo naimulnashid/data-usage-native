@@ -8,7 +8,7 @@
 A native Windows app that keeps a **permanent history of how much data each
 app on this PC uses**. Windows already measures it (Settings → Network &
 Internet → Data usage) but keeps only a month or two, and a Windows reset
-erases even that. This app copies it out every hour into a database on
+erases even that. This app copies it out every six hours into a database on
 another drive, so the history survives.
 
 Built with WinUI 3 on .NET 10. Local only: no server, no account, and no
@@ -277,7 +277,7 @@ folder). Set both, or a demo run writes into your real preferences.
 ## Usage
 
 - **Sync now** (top bar or tray) collects immediately; otherwise the collector
-  runs every 15 minutes and reads Windows' database hourly.
+  runs every 15 minutes and reads Windows' database every six hours.
 - **Choose a range** for a daily chart from the menu at its top right.
 - **Rename an app, or change its colour**: the "..." beside its name (hover a
   table row or card, or on the app's own page), then **Rename or recolour…**.
@@ -346,7 +346,7 @@ flowchart TD
 ```
 
 - **Data Usage Native Collector** runs every 15 minutes, unelevated and without
-  a window. It records which network the PC is on, and once an hour reads
+  a window. It records which network the PC is on, and every six hours reads
   Windows' usage database (SRUM) into the history, then writes a consistent
   backup beside it.
 - **Data Usage Native Snapshot** is the one step that needs Administrator: a

@@ -8,7 +8,8 @@
 
     Data Usage Native Collector   every 15 minutes, NOT elevated. Runs the
                                   installed DataUsage.exe --collect: records
-                                  the network every run, reads SRUM hourly.
+                                  the network every run, reads SRUM
+                                  every six hours.
     Data Usage Native Snapshot    on demand, elevated. The one step that needs
                                   Administrator: a VSS copy of SRUDB.dat.
 
@@ -45,7 +46,7 @@
   The folder the snapshot task writes under (in work\). Default
   %ProgramData%\Data Usage Native; Install.ps1 passes one off the system
   drive when the data folder is, because that drive carries the System
-  Restore shadow copies a 99 MB copy an hour churns.
+  Restore shadow copies each 99 MB copy churns.
 #>
 param(
   [string]$Exe,
@@ -161,7 +162,7 @@ Write-Host "Registered '$snapshotTask' - on demand, elevated."
 # ---- The collector task: every 15 minutes, unelevated ------------------------
 # A Once trigger with a repetition, not AtLogOn: re-registering an AtLogOn-only
 # task clears its running repetition, so it would stop until the next logon.
-# Starting at :07 keeps the hourly SRUM read clear of the web dashboard's
+# Starting at :07 keeps the SRUM read clear of the web dashboard's
 # collector, which reads on the hour. No RepetitionDuration: MaxValue
 # serialises to a value Task Scheduler rejects; omitted means forever.
 $trigger = New-ScheduledTaskTrigger -Once -At ((Get-Date).Date.AddMinutes(7)) -RepetitionInterval (New-TimeSpan -Minutes 15)
@@ -170,7 +171,7 @@ Register-ScheduledTask -TaskName $collectorTask `
   -Trigger $trigger `
   -Principal (New-ScheduledTaskPrincipal -UserId $UserSid -LogonType S4U -RunLevel Limited) `
   -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 1)) `
-  -Description 'Keeps a permanent history of per-app network usage. Records the network every 15 minutes and reads SRUM hourly, unelevated; the VSS snapshot is delegated to Data Usage Native Snapshot.' `
+  -Description 'Keeps a permanent history of per-app network usage. Records the network every 15 minutes and reads SRUM every six hours, unelevated; the VSS snapshot is delegated to Data Usage Native Snapshot.' `
   -Force | Out-Null
 $next = (Get-ScheduledTaskInfo -TaskName $collectorTask).NextRunTime
 if (-not $next) { throw "'$collectorTask' registered with no next run time; its trigger did not take." }

@@ -312,6 +312,20 @@ public class PhoneTests
     }
 
     [Fact]
+    public void SrumIsReadEverySixHoursAndLateOnlyAfterThat()
+    {
+        static bool Due(double hours, bool force = false) => Collect.Collector.SrumDue(TimeSpan.FromHours(hours), force);
+        Assert.True(Collect.Collector.SrumDue(null, false));   // never read
+        Assert.False(Due(1));
+        Assert.False(Due(5.75));   // the 15-minute run before
+        Assert.True(Due(5.98));    // the same minute, six hours on, a moment early
+        Assert.True(Due(0.1, force: true));   // Sync now
+        // A read on time is never late, nor a late one stalled.
+        Assert.True(Collect.Collector.SrumInterval.TotalHours + 0.5 < SyncData.LateHours);
+        Assert.True(SyncData.LateHours < SyncData.StalledHours && SyncData.StalledHours < SyncData.StaleHours);
+    }
+
+    [Fact]
     public void RefusalsSinceTheLastStoredUploadAreCounted()
     {
         using var t = new TestDb();

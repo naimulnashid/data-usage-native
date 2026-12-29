@@ -587,7 +587,7 @@ public sealed partial class MainWindow : Window
     private OnyxSyncButton BuildSyncButton()
     {
         var button = new OnyxSyncButton("Sync now", "Sync now: collect from Windows' usage database immediately", () => _ = SyncNowAsync());
-        ToolTipService.SetToolTip(button, Ui.TipContent("Collect now instead of waiting for the hourly task. Takes about half a minute: Windows' usage database is copied, recovered and read."));
+        ToolTipService.SetToolTip(button, Ui.TipContent("Collect now instead of waiting for the next read, one every six hours. Takes about half a minute: Windows' usage database is copied, recovered and read."));
         return button;
     }
 

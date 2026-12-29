@@ -30,17 +30,24 @@ public sealed class CollectOptions
 /// </summary>
 /// <remarks>
 /// <para>Runs every 15 minutes, unelevated, from the collector task. SRUM is
-/// read at most hourly: SRUM writes hourly and keeps 30+ days, so reading it
-/// more often than eviction is about freshness, not loss - and each read is a
-/// 99 MB VSS copy. The 15-minute cadence exists for the network sample, which
+/// read every six hours: SRUM keeps 30+ days, so reading it more often than
+/// eviction is about freshness, not loss - and each read takes a shadow copy of
+/// the Windows drive, which makes Windows save what is overwritten next, and
+/// writes the 99 MB copy and a full backup. The 15-minute cadence exists for the network sample, which
 /// only names a network when it lands in a clean hour.</para>
 /// <para>Idempotent: the dedup key makes a re-read insert nothing, so there is
 /// no watermark to keep.</para>
 /// </remarks>
 public static class Collector
 {
-    /// <summary>How long a successful SRUM read counts as current.</summary>
-    public static readonly TimeSpan SrumInterval = TimeSpan.FromMinutes(55);
+    /// <summary>
+    /// How long a successful SRUM read counts as current: six hours, less the
+    /// few minutes that let a run at the same minute past the hour find it due.
+    /// </summary>
+    public static readonly TimeSpan SrumInterval = TimeSpan.FromMinutes(355);
+
+    /// <summary>Whether a run reads SRUM, given how long ago the last good read was (null: never).</summary>
+    public static bool SrumDue(TimeSpan? sinceSuccess, bool force) => force || sinceSuccess is not { } age || age >= SrumInterval;
 
     /// <summary>Held for the length of a run, across sessions: the task runs in its own.</summary>
     public const string MutexName = @"Global\DataUsageNative.Collector";
@@ -113,7 +120,8 @@ public static class Collector
             //    the PC its SRUM read.
             DrainPhones(db, dataDir, log);
 
-            if (!options.Force && LastSuccessAge(db) is { } age && age < SrumInterval)
+            var since = LastSuccessAge(db);
+            if (since is { } age && !SrumDue(since, options.Force))
             {
                 log.Write($"SRUM read {Math.Round(age.TotalMinutes)} min ago; next read is due in {Math.Round((SrumInterval - age).TotalMinutes)} min", "INFO");
                 return 0;

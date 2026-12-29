@@ -42,7 +42,7 @@ public static class Shell
         var sync = Ui.Button("Sync now", primary: true);
         sync.Click += async (_, _) => await ((MainWindow)ctx.Window).SyncNowAsync();
         return Parts.Empty("No data yet",
-            "Nothing has been collected into this data folder yet. The scheduled task collects every hour; Sync now runs a collection straight away. If it fails, the tasks may not be registered - run scripts\\Install.ps1 once.",
+            "Nothing has been collected into this data folder yet. The scheduled task collects every six hours; Sync now runs a collection straight away. If it fails, the tasks may not be registered - run scripts\\Install.ps1 once.",
             sync);
     }
 

@@ -153,7 +153,13 @@ public sealed record SyncData(
     Coverage? Coverage,
     long ConsecutiveFailures)
 {
-    /// <summary>The run is hourly and catches up after sleep, so two days without one means the task itself has stopped.</summary>
+    /// <summary>Past the six-hour schedule: a laptop that slept, and the task catches up on waking.</summary>
+    public const double LateHours = 8;
+
+    /// <summary>Two reads missed: the tray says so once.</summary>
+    public const double StalledHours = 14;
+
+    /// <summary>The run catches up after sleep, so two days without one means the task itself has stopped.</summary>
     public const double StaleHours = 48;
 
     /// <summary>One failed run is noise; two in a row is not.</summary>
