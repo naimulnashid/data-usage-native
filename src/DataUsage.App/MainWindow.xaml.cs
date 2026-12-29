@@ -484,9 +484,12 @@ public sealed partial class MainWindow : Window
         var phones = _state.Phones;
         _sidebar.Visibility = phones.Count > 0 && _state.DataDir is not null ? Visibility.Visible : Visibility.Collapsed;
         _side.Clear();
-        _devices.Children.Clear();
-        _devices.Children.Add(DeviceRow(null, _state.Device.Label, "Windows", "\uE7F8", _state.Problem(null)));
-        foreach (var p in phones) _devices.Children.Add(DeviceRow(p.Id, p.Label, "Android", "\uE8EA", _state.Problem(p)));
+        OnyxFocus.Keep(_devices, () =>
+        {
+            _devices.Children.Clear();
+            _devices.Children.Add(DeviceRow(null, _state.Device.Label, "Windows", "\uE7F8", _state.Problem(null)));
+            foreach (var p in phones) _devices.Children.Add(DeviceRow(p.Id, p.Label, "Android", "\uE8EA", _state.Problem(p)));
+        });
     }
 
     /// <param name="problem">Said in the tooltip beside a warning mark, red when it is failing and amber when only late; null, the normal state, shows nothing.</param>
@@ -900,7 +903,7 @@ public sealed partial class MainWindow : Window
         {
             await Task.Run(page.Load);
             if (token != _buildToken) return;
-            _pageHost.Content = page.Build();
+            OnyxFocus.Keep(_pageHost, () => _pageHost.Content = page.Build());
         }
         catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException or InvalidOperationException)
         {
