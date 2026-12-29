@@ -294,8 +294,8 @@ public sealed class TrayProcess : IDisposable
     }
 
     /// <summary>
-    /// One notification per failed run, and one per stall. SRUM is read every
-    /// six hours; a little over is a laptop that slept - the task catches up on
+    /// One notification per failed run, and one per stall. A little over
+    /// the schedule is a laptop that slept - the task catches up on
     /// waking - so a stall is called once two reads are missed.
     /// </summary>
     private void CheckHealth(RunHealth? sync)
@@ -309,7 +309,7 @@ public sealed class TrayProcess : IDisposable
             _tray.Notify("Data Usage collection failed", Trim(newest.Error ?? "The collector reported a failure. Open Sync Status for details."), warning: true);
             return;
         }
-        if (sync.HoursSinceSuccess is > SyncData.StalledHours && sync.LastSuccess?.StartedAt is { } since && since != _settings.NotifiedStallSince)
+        if (AppPaths.DataDir is { } dir && sync.HoursSinceSuccess > DeviceSettings.Load(dir).Schedule.StalledHours && sync.LastSuccess?.StartedAt is { } since && since != _settings.NotifiedStallSince)
         {
             _settings.NotifiedStallSince = since;
             _settings.Save();

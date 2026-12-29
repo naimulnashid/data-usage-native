@@ -307,22 +307,45 @@ public class PhoneTests
         var now = new DateTime(2026, 12, 23, 0, 0, 0, DateTimeKind.Utc);
         var at = SrumFields.IsoUtc(now.AddHours(-hoursAgo));
         var ok = new SyncRun(1, at, at, "success", 0, 0, 0, null, null, null, null, null);
-        Assert.Equal(marked, new SyncData([ok], 1, ok, hoursAgo, 0, null, failures).Problem(now) is not null);
-        Assert.Null(new SyncData([], 0, null, null, 0, null, 0).Problem(now));
+        Assert.Equal(marked, new SyncData([ok], 1, ok, hoursAgo, 0, null, failures).Problem(now, ReadSchedule.Default) is not null);
+        Assert.Null(new SyncData([], 0, null, null, 0, null, 0).Problem(now, ReadSchedule.Default));
     }
 
-    [Fact]
-    public void SrumIsReadEverySixHoursAndLateOnlyAfterThat()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(6)]
+    [InlineData(12)]
+    [InlineData(24)]
+    public void AReadIsDueOnItsScheduleAndLateOnlyAfterIt(int hours)
     {
-        static bool Due(double hours, bool force = false) => Collect.Collector.SrumDue(TimeSpan.FromHours(hours), force);
-        Assert.True(Collect.Collector.SrumDue(null, false));   // never read
-        Assert.False(Due(1));
-        Assert.False(Due(5.75));   // the 15-minute run before
-        Assert.True(Due(5.98));    // the same minute, six hours on, a moment early
-        Assert.True(Due(0.1, force: true));   // Sync now
-        // A read on time is never late, nor a late one stalled.
-        Assert.True(Collect.Collector.SrumInterval.TotalHours + 0.5 < SyncData.LateHours);
-        Assert.True(SyncData.LateHours < SyncData.StalledHours && SyncData.StalledHours < SyncData.StaleHours);
+        var s = ReadSchedule.From(hours);
+        Assert.Equal(hours, s.Hours);
+        Assert.True(s.Due(null, false));                                     // never read
+        Assert.False(s.Due(TimeSpan.FromHours(hours - 0.25), false));        // the 15-minute run before
+        Assert.True(s.Due(TimeSpan.FromHours(hours - 0.02), false));         // the same minute, a moment early
+        Assert.True(s.Due(TimeSpan.FromMinutes(1), true));                   // Sync now
+        // A read on time is never late, nor a late one stalled, nor a stalled one stopped.
+        Assert.True(s.Interval.TotalHours + 0.5 < s.LateHours && s.LateHours < s.StalledHours && s.StalledHours < s.StaleHours);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(-6)]
+    [InlineData(5)]
+    [InlineData(9999)]
+    public void AnIntervalTheMenuDoesNotOfferIsTheDefault(int? hours) => Assert.Equal(6, ReadSchedule.From(hours).Hours);
+
+    [Fact]
+    public void AReadOnceADayIsNotCalledStoppedAfterTwo()
+    {
+        var now = new DateTime(2026, 12, 23, 0, 0, 0, DateTimeKind.Utc);
+        var at = SrumFields.IsoUtc(now.AddHours(-49));
+        var ok = new SyncRun(1, at, at, "success", 0, 0, 0, null, null, null, null, null);
+        var data = new SyncData([ok], 1, ok, 49, 0, null, 0);
+        Assert.NotNull(data.Problem(now, ReadSchedule.Default));
+        Assert.Null(data.Problem(now, new ReadSchedule(24)));
     }
 
     [Fact]

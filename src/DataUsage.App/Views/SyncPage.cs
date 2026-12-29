@@ -52,10 +52,11 @@ public sealed class SyncPage(PageContext ctx) : IPage
         page.Children.Add(Parts.PageHead("Sync Status", null));
 
         var hours = data.HoursSinceSuccess;
-        // Every six hours. A little over is a laptop that slept - the task catches
-        // up on waking - while 48h+ means the task itself has stopped.
-        var stale = hours > SyncData.StaleHours;
-        var warn = hours > SyncData.LateHours && !stale;
+        var schedule = ctx.State.Device.Schedule;
+        // A little over the schedule is a laptop that slept - the task catches
+        // up on waking - while days over means the task itself has stopped.
+        var stale = hours > schedule.StaleHours;
+        var warn = hours > schedule.LateHours && !stale;
         var broken = data.ConsecutiveFailures >= SyncData.BrokenRuns;
         var missing = _collector is { Exists: false } || _snapshot is { Exists: false };
 
@@ -70,7 +71,7 @@ public sealed class SyncPage(PageContext ctx) : IPage
             page.Children.Add(Parts.Alert(broken ? "Collector is failing" : "Collector may have stopped",
                 broken
                     ? $"The last {data.ConsecutiveFailures} runs failed. New usage is not being saved, and SRUM evicts its own history after roughly 30 to 60 days."
-                    : $"No successful run in {Math.Round(hours!.Value)} hours. A read is due every six hours.",
+                    : $"No successful run in {Math.Round(hours!.Value)} hours. A read is due every {schedule.Span}.",
                 $"Check the log in `{AppPaths.LogsDir}`, then use Sync now to try a collection by hand.", OpenLogs()));
         }
 
@@ -89,7 +90,7 @@ public sealed class SyncPage(PageContext ctx) : IPage
 
         if (warn)
         {
-            var note = Ui.Text($"Last run was {Math.Round(hours!.Value)} hours ago; one is due every six. The task catches up when the machine is next on, so after sleep this resolves itself.", TextStyle.Small, 400, OnyxTheme.TextDimBrush, wrap: true);
+            var note = Ui.Text($"Last run was {Math.Round(hours!.Value)} hours ago; one is due every {schedule.Span}. The task catches up when the machine is next on, so after sleep this resolves itself.", TextStyle.Small, 400, OnyxTheme.TextDimBrush, wrap: true);
             page.Children.Add(note);
         }
         return page;
@@ -164,7 +165,7 @@ public sealed class SyncPage(PageContext ctx) : IPage
         Row(ScheduledTasks.CollectorTask, "you, not elevated", _collector);
         Row(ScheduledTasks.SnapshotTask, "Administrator", _snapshot);
         return Ui.Panel("Scheduled tasks",
-            "The collector runs every 15 minutes and reads SRUM every six hours. Only the snapshot runs elevated, and it runs nothing but Windows' own cmd.exe and esentutl.exe.",
+            $"The collector runs every 15 minutes and reads SRUM every {ctx.State.Device.Schedule.Span}. Only the snapshot runs elevated, and it runs nothing but Windows' own cmd.exe and esentutl.exe.",
             null, table.Build());
     }
 }

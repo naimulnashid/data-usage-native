@@ -8,7 +8,7 @@
 A native Windows app that keeps a **permanent history of how much data each
 app on this PC uses**. Windows already measures it (Settings → Network &
 Internet → Data usage) but keeps only a month or two, and a Windows reset
-erases even that. This app copies it out every six hours into a database on
+erases even that. This app copies it out through the day into a database on
 another drive, so the history survives.
 
 Built with WinUI 3 on .NET 10. Local only: no server, no account, and no
@@ -235,7 +235,7 @@ holds everything that must survive a reset:
 | `live\data-usage.db` | The working SQLite database, unless `LiveDir` puts it elsewhere. |
 | `data-usage.db` | A consistent backup, rewritten after each collection. **Restore from this one.** |
 | `logos\` | App logos, named after the app (`Bitwarden.svg`). A phone's are in `logos\<phone>\`, for example `logos\pixel-8\`. |
-| `settings.json` | `DeviceLabel` (the name on the overview) and `SplitApp` (the app shown against everything else), both set from **This PC…** in the settings menu; `Inbox`, the phones' cloud inbox, set by **Add a phone…**; and `LiveDir`, set by `datausage move-live`. |
+| `settings.json` | `DeviceLabel` (the name on the overview) and `SplitApp` (the app shown against everything else), both set from **This PC…** in the settings menu; `Inbox`, the phones' cloud inbox, set by **Add a phone…**; `ReadEveryHours` (1, 3, 6, 12 or 24), set by **Read Windows' usage**; and `LiveDir`, set by `datausage move-live`. |
 
 **If a sync client watches the data folder**, keep the working database out of
 its sight. Nothing is gained by uploading it, and reading it mid-write can only
@@ -278,6 +278,9 @@ folder). Set both, or a demo run writes into your real preferences.
 
 - **Sync now** (top bar or tray) collects immediately; otherwise the collector
   runs every 15 minutes and reads Windows' database every six hours.
+- **Choose how often it reads**: the settings menu, **Read Windows' usage**, from
+  every hour to every 24. Fresher figures cost more writing: each read copies about
+  100 MB and writes a full backup.
 - **Choose a range** for a daily chart from the menu at its top right.
 - **Rename an app, or change its colour**: the "..." beside its name (hover a
   table row or card, or on the app's own page), then **Rename or recolour…**.
@@ -346,7 +349,8 @@ flowchart TD
 ```
 
 - **Data Usage Native Collector** runs every 15 minutes, unelevated and without
-  a window. It records which network the PC is on, and every six hours reads
+  a window. It records which network the PC is on, and every six hours
+  (or as often as you choose) reads
   Windows' usage database (SRUM) into the history, then writes a consistent
   backup beside it.
 - **Data Usage Native Snapshot** is the one step that needs Administrator: a

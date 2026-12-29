@@ -28,6 +28,16 @@ public sealed class DeviceSettings
     public Android.InboxSettings? Inbox { get; set; }
 
     /// <summary>
+    /// How often Windows' usage database is read, one of
+    /// <see cref="ReadSchedule.Choices"/>; null for the default. Here rather
+    /// than with the app's preferences because the collector obeys it.
+    /// </summary>
+    public int? ReadEveryHours { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public ReadSchedule Schedule => ReadSchedule.From(ReadEveryHours);
+
+    /// <summary>
     /// The folder of the working database when it is not <c>live\</c> in the
     /// data folder, so a sync client need not see it. Kept here, with the
     /// history, so a reinstall after a reset finds it. Set by
@@ -40,20 +50,26 @@ public sealed class DeviceSettings
     /// rather than passing for "not set". Retried, since a sync client can hold
     /// the file for a moment.
     /// </summary>
-    internal static string? LiveDirOf(string dataDir)
+    internal static string? LiveDirOf(string dataDir) =>
+        ForChange(dataDir).LiveDir is { } dir && !string.IsNullOrWhiteSpace(dir) ? Path.GetFullPath(dir.Trim()) : null;
+
+    /// <summary>
+    /// The settings to change and <see cref="Save"/>: read strictly, where
+    /// <see cref="Load"/> gives the defaults for a file it cannot read, which
+    /// saved back would drop the phones' inbox and the database's folder.
+    /// </summary>
+    public static DeviceSettings ForChange(string dataDir)
     {
         var path = AppPaths.SettingsPath(dataDir);
         for (var attempt = 1; ; attempt++)
         {
             try
             {
-                if (!File.Exists(path)) return null;
-                var dir = JsonSerializer.Deserialize<DeviceSettings>(File.ReadAllText(path), Options)?.LiveDir;
-                return string.IsNullOrWhiteSpace(dir) ? null : Path.GetFullPath(dir.Trim());
+                return File.Exists(path) ? JsonSerializer.Deserialize<DeviceSettings>(File.ReadAllText(path), Options) ?? new() : new();
             }
             catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
             {
-                if (attempt == 5) throw new IOException($"{path} could not be read, so the database's folder is unknown: {ex.Message}", ex);
+                if (attempt == 5) throw new IOException($"{path} could not be read, so the settings in it (the database's folder among them) are unknown: {ex.Message}", ex);
                 Thread.Sleep(100);
             }
         }

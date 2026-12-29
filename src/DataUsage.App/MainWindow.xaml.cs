@@ -587,7 +587,7 @@ public sealed partial class MainWindow : Window
     private OnyxSyncButton BuildSyncButton()
     {
         var button = new OnyxSyncButton("Sync now", "Sync now: collect from Windows' usage database immediately", () => _ = SyncNowAsync());
-        ToolTipService.SetToolTip(button, Ui.TipContent("Collect now instead of waiting for the next read, one every six hours. Takes about half a minute: Windows' usage database is copied, recovered and read."));
+        ToolTipService.SetToolTip(button, Ui.TipContent("Collect now instead of waiting for the next scheduled read. Takes about half a minute: Windows' usage database is copied, recovered and read."));
         return button;
     }
 
@@ -728,6 +728,24 @@ public sealed partial class MainWindow : Window
             foreach (var (item, value) in themeItems) item.IsChecked = _settings.Theme == value;
         };
         flyout.Items.Add(theme);
+
+        // How often the collector reads Windows' database: with the history,
+        // not the preferences, since the collector is what obeys it.
+        var every = new MenuFlyoutSubItem { Text = "Read Windows' usage", Icon = new FontIcon { Glyph = "\uE823" } };
+        var everyItems = new List<(RadioMenuFlyoutItem Item, int Hours)>();
+        foreach (var hours in ReadSchedule.Choices)
+        {
+            var item = new RadioMenuFlyoutItem { Text = $"Every {new ReadSchedule(hours).Span}", GroupName = "every" };
+            item.Click += async (_, _) => await Shell.ChangeDevice(this, _state, d => d.ReadEveryHours = hours);
+            every.Items.Add(item);
+            everyItems.Add((item, hours));
+        }
+        flyout.Opening += (_, _) =>
+        {
+            every.IsEnabled = _state.DataDir is not null;
+            foreach (var (item, hours) in everyItems) item.IsChecked = _state.Device.Schedule.Hours == hours;
+        };
+        flyout.Items.Add(every);
 
         // Every shortcut, each doing what it says (rulebook: ui, "Keyboard").
         // Rebuilt on every opening: the devices are the sidebar's as it is then.

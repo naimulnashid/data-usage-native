@@ -226,7 +226,7 @@ public static class Program
         if (Arg(args, "config") is { } config)
         {
             var json = JsonNode.Parse(File.ReadAllText(config));
-            var settings = DeviceSettings.Load(dir);
+            var settings = DeviceSettings.ForChange(dir);
             settings.DeviceLabel ??= json?["deviceLabel"]?.GetValue<string>();
             settings.SplitApp ??= json?["splitApp"]?.GetValue<string>();
             settings.Save(dir);
@@ -287,7 +287,7 @@ public static class Program
     private static int InboxCommand(string[] args)
     {
         var dir = RequireDataDir();
-        var settings = DeviceSettings.Load(dir);
+        var settings = DeviceSettings.ForChange(dir);
         if (Flag(args, "drain"))
         {
             if (settings.Inbox is not { IsSet: true } inbox) throw new InvalidOperationException("no inbox is set; run datausage inbox --url ... --key ... first");

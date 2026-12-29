@@ -31,6 +31,16 @@ public sealed class LiveFolderTests : IDisposable
     }
 
     [Fact]
+    public void AnUnreadableSettingsFileIsNeverSavedOverWithDefaults()
+    {
+        new DeviceSettings { DeviceLabel = "My PC", ReadEveryHours = 1 }.Save(Data);
+        Assert.Equal((1, "My PC"), (DeviceSettings.ForChange(Data).Schedule.Hours, DeviceSettings.ForChange(Data).DeviceLabel));
+        File.WriteAllText(AppPaths.SettingsPath(Data), "{ half a file");
+        Assert.Equal(6, DeviceSettings.Load(Data).Schedule.Hours);
+        Assert.Throws<IOException>(() => DeviceSettings.ForChange(Data));
+    }
+
+    [Fact]
     public void AMissingDatabaseIsRestoredNotStartedEmpty()
     {
         Seed();

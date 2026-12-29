@@ -81,7 +81,7 @@ public static class AddPhone
                 try
                 {
                     var made = InboxSetup.Create(url.Text, folder.Text.Trim(), dataDir, AppPaths.ReadLocation().AllowSystemDrive);
-                    var device = DeviceSettings.Load(dataDir);
+                    var device = DeviceSettings.ForChange(dataDir);
                     device.Inbox = made;
                     state.SaveDevice(device);
                     Pair(made, isNew: true);

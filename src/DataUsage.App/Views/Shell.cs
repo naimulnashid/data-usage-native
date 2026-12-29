@@ -42,7 +42,7 @@ public static class Shell
         var sync = Ui.Button("Sync now", primary: true);
         sync.Click += async (_, _) => await ((MainWindow)ctx.Window).SyncNowAsync();
         return Parts.Empty("No data yet",
-            "Nothing has been collected into this data folder yet. The scheduled task collects every six hours; Sync now runs a collection straight away. If it fails, the tasks may not be registered - run scripts\\Install.ps1 once.",
+            "Nothing has been collected into this data folder yet. The scheduled task collects on its own; Sync now runs a collection straight away. If it fails, the tasks may not be registered - run scripts\\Install.ps1 once.",
             sync);
     }
 
@@ -143,9 +143,26 @@ public static class Shell
             RequestedTheme = OnyxTheme.IsLight ? ElementTheme.Light : ElementTheme.Dark,
         };
         if (await Ui.Accented(dialog).ShowAsync() != ContentDialogResult.Primary) return;
-        var device = DeviceSettings.Load(state.DataDir);
-        device.DeviceLabel = string.IsNullOrWhiteSpace(name.Text) ? null : name.Text.Trim();
-        device.SplitApp = split.SelectedItem is string chosen && chosen != "None" ? chosen : null;
-        state.SaveDevice(device);
+        await ChangeDevice(ctx.Window, state, device =>
+        {
+            device.DeviceLabel = string.IsNullOrWhiteSpace(name.Text) ? null : name.Text.Trim();
+            device.SplitApp = split.SelectedItem is string chosen && chosen != "None" ? chosen : null;
+        });
+    }
+
+    /// <summary>Changes a setting kept with the history, and says so when the file could not be read or written.</summary>
+    public static async Task ChangeDevice(Window window, State.AppState state, Action<DeviceSettings> change)
+    {
+        if (state.DataDir is null) return;
+        try
+        {
+            var device = DeviceSettings.ForChange(state.DataDir);
+            change(device);
+            state.SaveDevice(device);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            await ShowMessage(window, "The setting was not saved", ex.Message);
+        }
     }
 }

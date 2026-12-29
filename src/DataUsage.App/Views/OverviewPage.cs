@@ -71,7 +71,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         if (hours is { } h) sub += $" · collected {Format.Relative(h)}";
         // A late phone has lost nothing (Android keeps ~90 days): Sync Status
         // says how much runway is left, and the overview raises no alarm.
-        var stale = phone is null && hours > 48;
+        var stale = phone is null && hours > state.Device.Schedule.StaleHours;
         var coverage = data.Coverage is { } c ? $"{Format.DayShort(c.First)} – {Format.DayShort(c.Last)} · {c.Days} days" : null;
         page.Children.Add(Parts.PageHead(state.DeviceLabel, sub, after: stale ? Ui.Badge("collector may be stalled", Ui.BadgeKind.Bad) : null, aside: coverage));
 

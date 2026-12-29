@@ -30,7 +30,7 @@ public sealed class CollectOptions
 /// </summary>
 /// <remarks>
 /// <para>Runs every 15 minutes, unelevated, from the collector task. SRUM is
-/// read every six hours: SRUM keeps 30+ days, so reading it more often than
+/// read as often as <see cref="ReadSchedule"/> says: SRUM keeps 30+ days, so reading it more often than
 /// eviction is about freshness, not loss - and each read takes a shadow copy of
 /// the Windows drive, which makes Windows save what is overwritten next, and
 /// writes the 99 MB copy and a full backup. The 15-minute cadence exists for the network sample, which
@@ -40,15 +40,6 @@ public sealed class CollectOptions
 /// </remarks>
 public static class Collector
 {
-    /// <summary>
-    /// How long a successful SRUM read counts as current: six hours, less the
-    /// few minutes that let a run at the same minute past the hour find it due.
-    /// </summary>
-    public static readonly TimeSpan SrumInterval = TimeSpan.FromMinutes(355);
-
-    /// <summary>Whether a run reads SRUM, given how long ago the last good read was (null: never).</summary>
-    public static bool SrumDue(TimeSpan? sinceSuccess, bool force) => force || sinceSuccess is not { } age || age >= SrumInterval;
-
     /// <summary>Held for the length of a run, across sessions: the task runs in its own.</summary>
     public const string MutexName = @"Global\DataUsageNative.Collector";
 
@@ -121,9 +112,10 @@ public static class Collector
             DrainPhones(db, dataDir, log);
 
             var since = LastSuccessAge(db);
-            if (since is { } age && !SrumDue(since, options.Force))
+            var schedule = DeviceSettings.Load(dataDir).Schedule;
+            if (since is { } age && !schedule.Due(since, options.Force))
             {
-                log.Write($"SRUM read {Math.Round(age.TotalMinutes)} min ago; next read is due in {Math.Round((SrumInterval - age).TotalMinutes)} min", "INFO");
+                log.Write($"SRUM read {Math.Round(age.TotalMinutes)} min ago; next read is due in {Math.Round((schedule.Interval - age).TotalMinutes)} min", "INFO");
                 return 0;
             }
 

@@ -46,7 +46,7 @@ public sealed class AppState : IDisposable
     public event Action? HealthChanged;
 
     /// <summary>What is wrong with a device (null for this PC), for the sidebar; null when nothing is.</summary>
-    public DeviceProblem? Problem(PhoneDevice? phone) => phone is null ? Sync?.Problem(DateTime.UtcNow) : phone.Problem(DateTime.UtcNow);
+    public DeviceProblem? Problem(PhoneDevice? phone) => phone is null ? Sync?.Problem(DateTime.UtcNow, Device.Schedule) : phone.Problem(DateTime.UtcNow);
 
     private string _problems = "";
 

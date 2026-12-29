@@ -8,8 +8,8 @@
 
     Data Usage Native Collector   every 15 minutes, NOT elevated. Runs the
                                   installed DataUsage.exe --collect: records
-                                  the network every run, reads SRUM
-                                  every six hours.
+                                  the network every run, reads SRUM as
+                                  often as the app is set to.
     Data Usage Native Snapshot    on demand, elevated. The one step that needs
                                   Administrator: a VSS copy of SRUDB.dat.
 
@@ -171,7 +171,7 @@ Register-ScheduledTask -TaskName $collectorTask `
   -Trigger $trigger `
   -Principal (New-ScheduledTaskPrincipal -UserId $UserSid -LogonType S4U -RunLevel Limited) `
   -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 1)) `
-  -Description 'Keeps a permanent history of per-app network usage. Records the network every 15 minutes and reads SRUM every six hours, unelevated; the VSS snapshot is delegated to Data Usage Native Snapshot.' `
+  -Description 'Keeps a permanent history of per-app network usage. Records the network every 15 minutes and reads SRUM as often as the app is set to, unelevated; the VSS snapshot is delegated to Data Usage Native Snapshot.' `
   -Force | Out-Null
 $next = (Get-ScheduledTaskInfo -TaskName $collectorTask).NextRunTime
 if (-not $next) { throw "'$collectorTask' registered with no next run time; its trigger did not take." }

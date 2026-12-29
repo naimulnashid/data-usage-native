@@ -116,7 +116,7 @@ public static class LiveFolder
                     throw new InvalidOperationException($"the copy differs from the original in {table}; nothing was moved");
                 }
             }
-            var settings = DeviceSettings.Load(dataDir);
+            var settings = DeviceSettings.ForChange(dataDir);
             settings.LiveDir = target is null ? null : dir;
             settings.Save(dataDir);
             return (from, to);
