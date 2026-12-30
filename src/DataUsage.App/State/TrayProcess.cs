@@ -185,14 +185,14 @@ public sealed class TrayProcess : IDisposable
     /// <summary>The file is the window's as much as this process's: read it again before trusting or changing it.</summary>
     private void ReloadSettings()
     {
-        _settings = UiSettings.Load();
+        _settings = UiSettings.Load(_settings);
         _tray.SyncChecks();
         ApplyMenuTheme();
     }
 
     private UiSettings Toggle(Action<UiSettings> change)
     {
-        _settings = UiSettings.Load();
+        _settings = UiSettings.Load(_settings);
         change(_settings);
         _settings.Save();
         if (_dashboard is not null) Tell("--reload-settings");
@@ -280,7 +280,7 @@ public sealed class TrayProcess : IDisposable
             _tray.ShowStatus(StatusLine(latest, sync?.ConsecutiveFailures ?? 0));
             // Afresh: CheckHealth may save, and must not write back a zoom or
             // theme the window has changed since.
-            _settings = UiSettings.Load();
+            _settings = UiSettings.Load(_settings);
             CheckHealth(sync);
         }
         catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException)

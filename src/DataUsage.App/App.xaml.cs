@@ -40,7 +40,7 @@ public partial class App : Application
         else if (Asked("--reload-settings"))
         {
             // The two settings the tray's menu changes; the rest are this window's own.
-            var onDisk = UiSettings.Load();
+            var onDisk = UiSettings.Load(_settings);
             _settings.AutoRefresh = onDisk.AutoRefresh;
             _settings.NotifyProblems = onDisk.NotifyProblems;
         }
