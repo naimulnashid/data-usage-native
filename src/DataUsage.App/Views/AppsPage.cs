@@ -376,7 +376,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
 
     private (UIElement View, Place Place) Table(IReadOnlyList<FrameworkElement?> buttons, IReadOnlyList<(string Key, string Name, string Base)> candidates)
     {
-        Controls.Column Sortable(string header, string key, bool left = false, double? width = null, bool optional = false) =>
+        Controls.Column Sortable(string header, string key, bool left = false, double? width = null, int hide = 0) =>
             new(header, Width: width, Left: left, OnSort: () =>
             {
                 if (_sort == key) _asc = !_asc;
@@ -386,14 +386,14 @@ public sealed class AppsPage(PageContext ctx) : IPage
                     _asc = key == "name";
                 }
                 _refreshList?.Invoke();
-            }, SortMark: _sort == key ? (_asc ? "↑" : "↓") : null, Optional: optional);
+            }, SortMark: _sort == key ? (_asc ? "↑" : "↓") : null, Hide: hide);
 
         var table = new DataTable([
             Sortable("App", "name", left: true),
             Sortable("Sent", "sent"),
             Sortable("Received", "received"),
             Sortable("Total", "total"),
-            Sortable("Records", "rows", optional: true),
+            Sortable("Records", "rows", hide: 1),
         ]) { RowPadding = 12 };
 
         var made = new Dictionary<string, DataTable.Row>();

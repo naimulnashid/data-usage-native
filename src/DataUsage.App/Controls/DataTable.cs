@@ -8,11 +8,11 @@ namespace DataUsage.App.Controls;
 /// <summary>
 /// A column: its header, an optional info tip, a width, which side it aligns
 /// to (text left, figures right, by default the first column only is left),
-/// and for a sortable column the click and whether it is the sorted one. An
-/// <paramref name="Optional"/> column steps aside while the table is narrow.
+/// and for a sortable column the click and whether it is the sorted one. A
+/// column with a <paramref name="Hide"/> steps aside while they do not all fit, 1 first.
 /// </summary>
 public sealed record Column(string Header, (string Label, string Text)? Tip = null, double? Width = null, bool? Left = null,
-    Action? OnSort = null, string? SortMark = null, bool Optional = false)
+    Action? OnSort = null, string? SortMark = null, int Hide = 0)
 {
     public bool IsLeft(int index) => Left ?? index == 0;
 }
@@ -30,6 +30,7 @@ public sealed class DataTable
     /// <summary>Vertical padding of a body cell.</summary>
     public double RowPadding { get; init; } = 13;
     private readonly Grid _grid = new();
+    private readonly OnyxTableFit _fit;
     private readonly List<Column> _columns;
     private int _row;
 
@@ -52,25 +53,7 @@ public sealed class DataTable
             });
         }
         AddHeader();
-        if (_columns.Any(c => c.Optional)) _grid.SizeChanged += (_, e) => Fit(e.NewSize.Width < Narrow);
-    }
-
-    /// <summary>Under this width the optional columns go, so the first keeps its text.</summary>
-    private const double Narrow = 640;
-
-    private bool _fitted;
-
-    private void Fit(bool narrow)
-    {
-        if (narrow == _fitted) return;
-        _fitted = narrow;
-        for (var i = 0; i < _columns.Count; i++)
-        {
-            if (!_columns[i].Optional) continue;
-            _grid.ColumnDefinitions[i].Width = narrow ? new GridLength(0) : _columns[i].Width is { } w ? new GridLength(w) : GridLength.Auto;
-            foreach (var cell in _grid.Children.OfType<FrameworkElement>().Where(c => Grid.GetColumn(c) == i))
-                cell.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
-        }
+        _fit = new OnyxTableFit(_grid, 0, [.. _columns.Select((c, i) => (c.Hide, i)).Where(c => c.Hide > 0).OrderBy(c => c.Hide).Select(c => c.i)]);
     }
 
     private void AddHeader()
@@ -232,10 +215,11 @@ public sealed class DataTable
             {
                 Grid.SetRow(part, i + 1);
                 if (present.Contains(part)) continue;
-                if (_columns[Grid.GetColumn(part)].Optional) part.Visibility = _fitted ? Visibility.Collapsed : Visibility.Visible;
                 _grid.Children.Add(part);
             }
         }
+        // The rows that came in may need another width.
+        _fit.InvalidateMeasure();
     }
 
     private static IEnumerable<TextBlock> FaintText(UIElement? cell) => cell switch
@@ -253,5 +237,5 @@ public sealed class DataTable
     /// content infinite width, so the star column grew to the longest name and
     /// a single long one put a scroll bar under the whole table.
     /// </summary>
-    public Grid Build() => _grid;
+    public OnyxTableFit Build() => _fit;
 }
