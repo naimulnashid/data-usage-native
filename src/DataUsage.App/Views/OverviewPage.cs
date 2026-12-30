@@ -21,7 +21,8 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     private TimelineData? _timeline;
     private NetworkBreakdown? _networks;
     private PhoneExtras? _phone;
-    private List<(string Date, long Total)> _heat = [];
+    private List<DailyPoint> _heat = [];
+    private Dictionary<string, (string Name, long Total)> _top = [];
     // Daily by app's own range; every other figure covers all history.
     private int _range = Scope.DefaultChartDays;
     private int _rhythmRange = Scope.DefaultChartDays;
@@ -33,6 +34,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         _data = q.Overview(scope);
         _timeline = q.Timeline();
         _heat = q.HeatmapDays();
+        _top = q.TopApps();
         if (q is PhoneQueries phone)
         {
             _phone = phone.Extras(scope);
@@ -198,19 +200,44 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     public static string HeatSummary(long total, int activeDays, string span) =>
         $"{Format.Bytes(total)} across {Format.Count(activeDays)} active {(activeDays == 1 ? "day" : "days")}{span}";
 
-    private StackPanel ActivityBody() => HeatBody(ctx, _heat, new Route(PageKind.Activity));
+    private StackPanel ActivityBody() => HeatBody(ctx, _heat, new Route(PageKind.Activity), _top);
+
+    /// <summary>The days as the heat map takes them; one never collected is left out, which draws it as no data.</summary>
+    public static IEnumerable<(string Date, long Total)> HeatValues(IEnumerable<DailyPoint> days) =>
+        days.Where(d => d.Total is not null).Select(d => (d.Date, d.Total!.Value));
+
+    /// <summary>By square root: bytes have no ceiling, and one day of a big download left five days in six on the palest step.</summary>
+    public static HeatmapKey HeatKey(IReadOnlyList<HeatmapBlock> blocks) =>
+        new(blocks, blocks.Count == 0 ? 0 : blocks.Max(b => b.Peak), b => Format.Bytes(b), HeatmapScale.Root);
+
+    /// <summary>A day's tooltip under its total: down, up and, on a whole device's map, the app that used the most.</summary>
+    public static Func<string, TooltipDetail?> HeatDetails(IEnumerable<DailyPoint> days, IReadOnlyDictionary<string, (string Name, long Total)>? top)
+    {
+        var byDate = days.ToDictionary(d => d.Date);
+        return iso =>
+        {
+            if (!byDate.TryGetValue(iso, out var day) || day.Total is not > 0) return null;
+            List<TooltipRow> rows =
+            [
+                new("↓", Format.Bytes(day.Received ?? 0), Swatch: AppTheme.Down),
+                new("↑", Format.Bytes(day.Sent ?? 0), Swatch: AppTheme.Up),
+            ];
+            return new TooltipDetail(rows, top is not null && top.TryGetValue(iso, out var app) ? $"Most by {app.Name}, {Format.Bytes(app.Total)}" : null);
+        };
+    }
 
     /// <summary>The last six months, with Expand to <paramref name="all"/>. Shared with the app page.</summary>
-    public static StackPanel HeatBody(PageContext ctx, IReadOnlyList<(string Date, long Total)> days, Route all)
+    public static StackPanel HeatBody(PageContext ctx, IReadOnlyList<DailyPoint> days, Route all, IReadOnlyDictionary<string, (string Name, long Total)>? top = null)
     {
-        var block = Heatmap.Recent(days);
+        var block = Heatmap.Recent(HeatValues(days));
+        var key = HeatKey([block]);
         var body = new StackPanel();
-        body.Children.Add(new HeatmapView(block, block.Peak, b => Format.Bytes(b), Format.DayLong));
+        body.Children.Add(new HeatmapView(block, key, Format.DayLong, details: HeatDetails(days, top)));
         // Always offered (the user's choice, 2026-09-30): a control that
         // appears only once the history is long enough is one nobody finds.
         var expand = Ui.Chip("Expand", false, small: true);
         expand.Click += (_, _) => ctx.Navigate(all);
-        body.Children.Add(HeatmapView.Legend(HeatSummary(block.Total, block.ActiveDays, " in the last 6 months"), expand));
+        body.Children.Add(HeatmapView.Legend(key, HeatSummary(block.Total, block.ActiveDays, " in the last 6 months"), expand));
         return body;
     }
 

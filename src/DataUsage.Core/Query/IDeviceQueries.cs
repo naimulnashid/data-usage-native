@@ -34,7 +34,10 @@ public interface IDeviceQueries
 
     TimelineData Timeline(int topN = 8);
 
-    List<(string Date, long Total)> HeatmapDays(int? weeks = Heatmap.Weeks);
+    List<DailyPoint> HeatmapDays(int? weeks = Heatmap.Weeks);
+
+    /// <summary>The app that used the most each day, hidden ones left out, for the heat map's tooltip.</summary>
+    Dictionary<string, (string Name, long Total)> TopApps();
 
     Dictionary<string, string> ColorMap();
 

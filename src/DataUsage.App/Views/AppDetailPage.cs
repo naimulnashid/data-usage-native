@@ -50,8 +50,7 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
     }
 
     /// <summary>The app's bytes on every day its device collected: a collected day without it is a zero, not a gap.</summary>
-    public static List<(string Date, long Total)> HeatDays(AppDetail app) =>
-        [.. app.Daily.Where(d => d.Total is not null).Select(d => (d.Date, d.Total!.Value))];
+    public static List<DailyPoint> HeatDays(AppDetail app) => [.. app.Daily.Where(d => d.Total is not null)];
 
     /// <summary>Shorter than the overview's note, which says why a day is outlined: this one shares its line with a name.</summary>
     public static string HeatNote(string app) => $"{app}'s daily totals. Outlined days were never collected, which is not the same as a quiet day.";

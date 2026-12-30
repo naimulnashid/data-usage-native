@@ -16,7 +16,8 @@ namespace DataUsage.App.Views;
 /// </summary>
 public sealed class ActivityPage(PageContext ctx, string? appKey = null) : IPage
 {
-    private List<(string Date, long Total)> _days = [];
+    private List<DailyPoint> _days = [];
+    private Dictionary<string, (string Name, long Total)>? _top;
     private string? _app;
 
     public Route Back { get; } = appKey is null ? new(PageKind.Overview) : new(PageKind.App, appKey);
@@ -27,6 +28,7 @@ public sealed class ActivityPage(PageContext ctx, string? appKey = null) : IPage
         if (appKey is null)
         {
             _days = q.HeatmapDays(weeks: null);
+            _top = q.TopApps();
             return;
         }
         var app = q.AppDetailFor(q.MergedInto(appKey) ?? appKey, Scope.All);
@@ -48,8 +50,9 @@ public sealed class ActivityPage(PageContext ctx, string? appKey = null) : IPage
         page.Children.Add(Parts.PageHead("Activity", null, before: back));
 
         // Opens on the earliest day held, never a date fixed in code (Onyx's Expanded).
-        var blocks = Heatmap.Expanded(_days);
-        var max = blocks.Count == 0 ? 0 : blocks.Max(b => b.Peak);
+        var blocks = Heatmap.Expanded(OverviewPage.HeatValues(_days));
+        var key = OverviewPage.HeatKey(blocks);
+        var details = OverviewPage.HeatDetails(_days, _top);
         var body = new StackPanel();
         for (var i = 0; i < blocks.Count; i++)
         {
@@ -62,10 +65,10 @@ public sealed class ActivityPage(PageContext ctx, string? appKey = null) : IPage
             Grid.SetColumn(total, 1);
             head.Children.Add(total);
             body.Children.Add(head);
-            body.Children.Add(new HeatmapView(block, max, b => Format.Bytes(b), Format.DayLong));
+            body.Children.Add(new HeatmapView(block, key, Format.DayLong, details: details));
         }
         var span = blocks.Count > 0 ? $" since {Format.DayShort(blocks[0].First)} {blocks[0].First[..4]}" : "";
-        body.Children.Add(HeatmapView.Legend(OverviewPage.HeatSummary(blocks.Sum(b => b.Total), blocks.Sum(b => b.ActiveDays), span)));
+        body.Children.Add(HeatmapView.Legend(key, OverviewPage.HeatSummary(blocks.Sum(b => b.Total), blocks.Sum(b => b.ActiveDays), span)));
         page.Children.Add(Ui.Panel(_app ?? ctx.State.DeviceLabel, _app is null ? OverviewPage.ActivityNote(ctx.State.Phone is not null) : AppDetailPage.HeatNote(_app), null, body));
         return page;
     }

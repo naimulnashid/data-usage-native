@@ -308,16 +308,26 @@ public sealed partial class PhoneQueries(string databasePath, string deviceId) :
         return new PhoneExtras(nets.GetValueOrDefault("wifi"), nets.GetValueOrDefault("mobile"), tether, hourly);
     });
 
-    public List<(string Date, long Total)> HeatmapDays(int? weeks = Heatmap.Weeks) => With(db =>
+    public List<DailyPoint> HeatmapDays(int? weeks = Heatmap.Weeks) => With(db =>
     {
         var since = weeks is null ? "" : Days.Iso(DateOnly.FromDateTime(DateTime.Now).AddDays(-weeks.Value * 7 - 7));
-        var totals = Rows(db, $"SELECT local_date, SUM(rx_bytes + tx_bytes) FROM android_usage_records WHERE device_id = $p0 AND {NotTether} AND local_date >= $p1 GROUP BY local_date",
-            r => (r.GetString(0), L(r, 1)), since).ToDictionary(x => x.Item1, x => x.Item2);
+        var totals = Rows(db, $"SELECT local_date, SUM(tx_bytes), SUM(rx_bytes) FROM android_usage_records WHERE device_id = $p0 AND {NotTether} AND local_date >= $p1 GROUP BY local_date",
+            r => DailyPoint.Of(r.GetString(0), L(r, 1), L(r, 2)), since).ToDictionary(x => x.Date);
         var h = History(db);
         if (h is null) return [];
         // Every day of the phone's history, quiet ones as 0: one phone showed
         // 84 idle days as never collected before this.
-        return Days.Each(Days.LaterOf(since, h.Value.First), h.Value.Last).Select(d => (d, totals.GetValueOrDefault(d))).ToList();
+        return Days.Each(Days.LaterOf(since, h.Value.First), h.Value.Last).Select(d => totals.GetValueOrDefault(d) ?? DailyPoint.Quiet(d)).ToList();
+    });
+
+    public Dictionary<string, (string Name, long Total)> TopApps() => With(db =>
+    {
+        var names = NamesOf(db);
+        var hidden = AppPrefs.ReadHidden(db, DeviceId);
+        return UsageQueries.TopOf(Rows(db, $"SELECT local_date, uid, SUM(rx_bytes + tx_bytes) FROM android_usage_records WHERE device_id = $p0 AND {NotTether} GROUP BY local_date, uid",
+                r => (D: r.GetString(0), A: LabelFor(r.GetInt64(1), names), B: L(r, 2)))
+            .Where(x => x.B > 0 && !hidden.Contains(Key(x.A.Uid)))
+            .Select(x => (x.D, Key(x.A.Uid), x.A.Name, x.B)));
     });
 
     // ---- By app --------------------------------------------------------------------

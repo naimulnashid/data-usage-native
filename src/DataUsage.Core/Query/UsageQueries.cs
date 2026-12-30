@@ -231,19 +231,35 @@ public sealed partial class UsageQueries(string databasePath, string? splitApp =
     /// held - and nothing for a day it never held, which the map draws as "no
     /// data collected" rather than inventing a quiet day.
     /// </summary>
-    public List<(string Date, long Total)> HeatmapDays(int? weeks = Heatmap.Weeks) => With(db =>
+    public List<DailyPoint> HeatmapDays(int? weeks = Heatmap.Weeks) => With(db =>
     {
         var since = weeks is null ? "" : Days.Iso(DateOnly.FromDateTime(DateTime.Now).AddDays(-weeks.Value * 7 - 7));
-        var totals = Rows(db, "SELECT local_date, SUM(bytes_sent + bytes_received) FROM usage_records WHERE is_aggregate = 1 AND local_date >= $p0 GROUP BY local_date",
-            r => (r.GetString(0), L(r, 1)), since).ToDictionary(x => x.Item1, x => x.Item2);
+        var totals = Rows(db, "SELECT local_date, SUM(bytes_sent), SUM(bytes_received) FROM usage_records WHERE is_aggregate = 1 AND local_date >= $p0 GROUP BY local_date",
+            r => DailyPoint.Of(r.GetString(0), L(r, 1), L(r, 2)), since).ToDictionary(x => x.Date);
         var span = LaptopSpan(db);
         if (span is null) return [];
         var known = CollectedDays(db);
         return Days.Each(Days.LaterOf(since, span.Value.First), span.Value.Last)
             .Where(d => totals.ContainsKey(d) || Days.IsKnown(d, known))
-            .Select(d => (d, totals.GetValueOrDefault(d)))
+            .Select(d => totals.GetValueOrDefault(d) ?? DailyPoint.Quiet(d))
             .ToList();
     });
+
+    public Dictionary<string, (string Name, long Total)> TopApps() => With(db =>
+    {
+        var resolve = Resolver(db);
+        var hidden = AppPrefs.ReadHidden(db);
+        return TopOf(Rows(db, "SELECT local_date, app_identity, app_kind, SUM(bytes_sent + bytes_received) FROM usage_records WHERE is_aggregate = 0 GROUP BY local_date, app_identity, app_kind",
+                r => (D: r.GetString(0), N: resolve(r.GetString(1), r.GetString(2)), B: L(r, 3)))
+            .Where(x => x.B > 0 && !hidden.Contains(x.N.App.GroupKey))
+            .Select(x => (x.D, x.N.App.GroupKey, x.N.DisplayName, x.B)));
+    });
+
+    /// <summary>Each day's biggest thing: its name and its amount. A tie goes to the first name, so a reload never changes it.</summary>
+    internal static Dictionary<string, (string Name, long Total)> TopOf(IEnumerable<(string Date, string Key, string Name, long Total)> rows) =>
+        rows.GroupBy(x => x.Date).ToDictionary(d => d.Key, d => d.GroupBy(x => x.Key)
+            .Select(a => (a.First().Name, Total: a.Sum(x => x.Total)))
+            .OrderByDescending(a => a.Total).ThenBy(a => a.Name, StringComparer.Ordinal).First());
 
     // ---- By app -------------------------------------------------------------------
 

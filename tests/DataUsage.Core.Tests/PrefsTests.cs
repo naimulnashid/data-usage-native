@@ -82,6 +82,24 @@ public sealed class PrefsTests
     }
 
     [Fact]
+    public void TheHeatMapKnowsEachDaysTopAppAndLeavesHiddenOnesOut()
+    {
+        var (t, q, chrome, _) = Three();
+        using var _t = t;
+        var top = q.TopApps();
+        Assert.Equal(["2026-09-01", "2026-09-02"], top.Keys.Order());
+        Assert.Equal(("Microsoft Edge", 101L), top["2026-09-01"]);
+        AppPrefs.SetHidden(t.Conn, "edge", true);
+        Assert.Equal("Google Chrome", q.TopApps()["2026-09-01"].Name);
+        // A merged app counts as its target.
+        AppPrefs.SetHidden(t.Conn, "edge", false);
+        AppPrefs.SetMerge(t.Conn, chrome, "edge", q.AppKeys());
+        Assert.Equal(112, q.TopApps()["2026-09-01"].Total);
+        // Down and up of a day add up to its total.
+        Assert.All(q.HeatmapDays(weeks: null), d => Assert.Equal(d.Total, d.Sent + d.Received));
+    }
+
+    [Fact]
     public void EveryRangeOfDailyByAppRanksItsOwnTopApps()
     {
         var (t, q, _, _) = Three();

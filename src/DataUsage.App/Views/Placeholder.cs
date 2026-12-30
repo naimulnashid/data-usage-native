@@ -37,11 +37,11 @@ public static class Placeholder
         Enumerable.Range(0, 24).Select(h => new HourPoint(h, (2 + h % 5) * GB, (20 + h % 7) * GB)).ToList();
 
     /// <param name="first">The device's first day, when known: it decides how many six-month blocks the full history has.</param>
-    public static List<(string Date, long Total)> Heat(string? first) =>
+    public static List<DailyPoint> Heat(string? first) =>
         Heat(DateOnly.TryParseExact(first, "yyyy-MM-dd", out var d) ? Math.Max(1, DateOnly.FromDateTime(DateTime.Now).DayNumber - d.DayNumber + 1) : 100);
 
-    public static List<(string Date, long Total)> Heat(int days = 100) =>
-        Enumerable.Range(0, days).Select(i => (Day(i), (1 + i % 9) * GB)).ToList();
+    public static List<DailyPoint> Heat(int days = 100) =>
+        Enumerable.Range(0, days).Select(i => DailyPoint.Of(Day(i), 0, (1 + i % 9) * GB)).ToList();
 
     public static OverviewData Overview(string? split)
     {

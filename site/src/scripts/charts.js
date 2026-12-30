@@ -478,12 +478,57 @@ function drawAppDay(d) {
     <div class="legend"><span><i style="background:var(--down)"></i>Download</span><span><i style="background:var(--up)"></i>Upload</span></div>`;
 }
 
+/** The day's biggest of several series: its name and its value. */
+const topOf = (named) => named.reduce((a, b) => (b.v > a.v ? b : a), { name: '', v: 0 });
+
+/** The legend's squares: hover one to light its days, click to keep it. */
+const heatSquares = (ramp) => `<span class="hm-squares">${ramp.map((c, i) => `<button type="button" data-step="${i}" aria-pressed="false" style="background:${c}"></button>`).join('')}</span>`;
+
+/**
+ * A heat map's key, as the app's (Onyx's HeatmapKey): the lit step's days stand
+ * out in every block, and the summary says how many there are and what they span.
+ */
+function wireHeat(el, max, fmt, root = false) {
+  const cells = [...el.querySelectorAll('.hm-cell')], squares = [...el.querySelectorAll('.hm-squares button')];
+  const line = el.querySelector('.hm-foot > span'), rest = line.innerHTML;
+  const edge = (n) => fmt(max * (root ? (n * n) / 25 : n / 5));
+  const say = (n) => {
+    const count = cells.filter((c) => c.dataset.step === String(n)).length, days = `${count} ${count === 1 ? 'day' : 'days'}`;
+    return n === 0 ? `${days} at ${fmt(0)}` : n === 1 ? `${days} up to ${edge(1)}` : n === 5 ? `${days} over ${edge(4)}` : `${days} between ${edge(n - 1)} and ${edge(n)}`;
+  };
+  let hovered = null, kept = null;
+  const paint = () => {
+    const lit = hovered ?? kept;
+    el.classList.toggle('hm-lit', lit !== null);
+    cells.forEach((c) => c.classList.toggle('on', lit !== null && c.dataset.step === String(lit)));
+    squares.forEach((s, i) => { s.classList.toggle('on', i === lit); s.setAttribute('aria-pressed', String(i === kept)); });
+    if (lit === null) line.innerHTML = rest;
+    else line.textContent = `${say(lit)} · ${kept === lit ? 'click again to clear' : 'click to keep'}`;
+  };
+  const hover = (n) => { if (hovered !== n) { hovered = n; paint(); } };
+  squares.forEach((s, i) => {
+    s.setAttribute('aria-label', `Show the ${say(i)}`);
+    s.addEventListener('pointerenter', () => hover(i));
+    s.addEventListener('focus', () => { if (s.matches(':focus-visible')) hover(i); });
+    s.addEventListener('blur', () => hover(null));
+    s.addEventListener('click', () => { kept = kept === i ? null : i; paint(); });
+  });
+  el.querySelector('.hm-squares').addEventListener('pointerleave', () => hover(null));
+  paint(); // a map drawn over a lit one starts unlit
+}
+
 function drawHeat(d, expanded) {
   const ramp = HEAT[currentTheme()][d.cfg === DEVICES.windows ? 'windows' : 'android'];
   const byDate = new Map(d.days.map((x) => [x.date.getTime(), x.total]));
   const first = d.days[0].date.getTime();
   const max = Math.max(...d.days.map((x) => x.total ?? 0));
-  const step = (v) => (v <= max * 0.02 ? 0 : Math.min(5, 1 + Math.floor((v / max) * 5)));
+  // By square root: bytes have no ceiling, and one huge day would leave the rest on the palest step.
+  const step = (v) => (v <= 0 ? 0 : Math.min(5, Math.max(1, Math.ceil(Math.sqrt(v / max) * 5))));
+  const at = new Map(d.days.map((x, i) => [x.date.getTime(), i]));
+  const facts = (t) => {
+    const i = at.get(t), x = d.days[i], top = topOf(d.apps.map((a) => ({ name: a.name, v: a.series[i] ?? 0 })));
+    return `${tipRow('var(--down)', 'Download', fmt(x.rx))}${tipRow('var(--up)', 'Upload', fmt(x.tx))}${top.v > 0 ? `Most by ${esc(top.name)}, ${fmt(top.v)}` : ''}`;
+  };
 
   // Weeks run Saturday to Friday; the last column holds the latest day.
   const endDow = (END.getUTCDay() + 1) % 7; // Sat=0
@@ -507,7 +552,7 @@ function drawHeat(d, expanded) {
         else if (t < first || v === null || v === undefined) {
           cells += `<span class="hm-cell hm-none" data-tip="${esc(`<b>${fmtDayLong(date)}</b>No data collected`)}"></span>`;
         } else {
-          cells += `<span class="hm-cell fade" style="background:${ramp[step(v)]}" data-tip="${esc(`<b>${fmtDayLong(date)}</b>${fmt(v)}`)}"></span>`;
+          cells += `<span class="hm-cell fade${t === END.getTime() ? ' today' : ''}" data-step="${step(v)}" style="background:${ramp[step(v)]}" data-tip="${esc(`<b>${fmtDayLong(date)}</b><span class="tip-value">${fmt(v)}</span>${facts(t)}`)}"></span>`;
         }
       }
     });
@@ -533,9 +578,10 @@ function drawHeat(d, expanded) {
   const active = d.days.filter((x) => (x.total ?? 0) > 0).length;
   html += `<div class="hm-foot"><span>${fmt(total)} across ${active} active days</span>
     <button type="button" class="mini-btn" id="hm-toggle" aria-expanded="${expanded}">${expanded ? 'Back to 26 weeks' : 'Expand'}</button>
-    <span class="hm-scale">Less <i class="none" title="No data collected"></i>${ramp.map((c) => `<i style="background:${c}"></i>`).join('')} More</span></div>`;
+    <span class="hm-scale">Less <i class="none" title="No data collected"></i>${heatSquares(ramp)} More</span></div>`;
   const el = document.getElementById('v-heat');
   el.innerHTML = html;
+  wireHeat(el, max, (v) => (v > 0 ? fmt(v) : '0 B'), true);
   el.querySelector('#hm-toggle').addEventListener('click', () => drawHeat(d, !expanded));
 }
 
