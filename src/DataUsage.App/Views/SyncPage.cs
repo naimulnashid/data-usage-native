@@ -49,8 +49,6 @@ public sealed class SyncPage(PageContext ctx) : IPage
     {
         var data = _data!;
         var page = new StackPanel();
-        page.Children.Add(Parts.PageHead("Sync Status", null));
-
         var hours = data.HoursSinceSuccess;
         var schedule = ctx.State.Device.Schedule;
         // A little over the schedule is a laptop that slept - the task catches
@@ -78,9 +76,9 @@ public sealed class SyncPage(PageContext ctx) : IPage
         var lastColor = stale || broken ? OnyxTheme.DangerBrush : OnyxTheme.AccentBrightBrush;
         var backup = data.LastSuccess?.BackupStatus;
         var cards = Parts.Grid(260,
-            Parts.FigureCard("Last successful run", Ui.Text(hours is { } hh ? Format.Relative(hh) : "never", TextStyle.Stat, 650, lastColor, -0.035), data.LastSuccess is { } ls ? Format.DateTimeLocal(ls.StartedAt) : "no successful run recorded"),
-            Parts.FigureCard("Rows stored", Ui.Text(Format.Count(data.TotalRows), TextStyle.Stat, 650, spacing: -0.035, numeric: true), data.Coverage is { } c ? $"{c.Days} days · {c.First} → {c.Last}" : "—", 70),
-            Parts.FigureCard("Last backup", Ui.Text(backup == "ok" ? "OK" : backup ?? "—", TextStyle.Stat, 650, backup == "ok" ? OnyxTheme.SuccessBrush : OnyxTheme.TextDimBrush, -0.035), "Restore from the backup, not the live file", 140));
+            Parts.FigureCard(LineIcon.History, "Last successful run", Ui.Text(hours is { } hh ? Format.Relative(hh) : "never", TextStyle.Stat, 650, lastColor, -0.035), data.LastSuccess is { } ls ? Format.DateTimeLocal(ls.StartedAt) : "no successful run recorded"),
+            Parts.FigureCard(LineIcon.Database, "Rows stored", Ui.Text(Format.Count(data.TotalRows), TextStyle.Stat, 650, spacing: -0.035, numeric: true), data.Coverage is { } c ? $"{c.Days} days · {c.First} → {c.Last}" : "—", 70),
+            Parts.FigureCard(LineIcon.DatabaseBackup, "Last backup", Ui.Text(backup == "ok" ? "OK" : backup ?? "—", TextStyle.Stat, 650, backup == "ok" ? OnyxTheme.SuccessBrush : OnyxTheme.TextDimBrush, -0.035), "Restore from the backup, not the live file", 140));
         cards.Margin = new Thickness(0, 0, 0, 18.4);
         page.Children.Add(cards);
 

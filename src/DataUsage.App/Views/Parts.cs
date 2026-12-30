@@ -48,12 +48,21 @@ public static class Parts
         return head;
     }
 
-    /// <summary>The small uppercase label over a figure.</summary>
-    public static TextBlock StatLabel(string text)
+    /// <summary>
+    /// The small uppercase label over a figure, behind its icon: one of
+    /// <see cref="LineIcon"/>'s, the same one for the same meaning everywhere.
+    /// </summary>
+    public static Microsoft.UI.Xaml.Controls.Grid StatLabel(string icon, string text)
     {
         var label = Ui.Caps(text);
         label.IsTextSelectionEnabled = false;
-        return label;
+        var head = new Microsoft.UI.Xaml.Controls.Grid { ColumnSpacing = 8 };
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        head.Children.Add(LineIcon.Of(icon, OnyxTheme.TextFaintBrush));
+        Microsoft.UI.Xaml.Controls.Grid.SetColumn(label, 1);
+        head.Children.Add(label);
+        return head;
     }
 
     /// <summary>
@@ -83,10 +92,10 @@ public static class Parts
     /// One score card. All carry sent and received: the split IS the shape of
     /// a machine that seeds or uploads.
     /// </summary>
-    public static Border StatCard(string label, Totals totals, bool accent = false, int delay = 0)
+    public static Border StatCard(string icon, string label, Totals totals, bool accent = false, int delay = 0)
     {
         var stack = new StackPanel();
-        stack.Children.Add(StatLabel(label));
+        stack.Children.Add(StatLabel(icon, label));
         var value = BytesValue(totals.Total, accent ? OnyxTheme.AccentBrightBrush : null);
         value.Margin = new Thickness(0, 8, 0, 0);
         stack.Children.Add(value);
@@ -110,10 +119,10 @@ public static class Parts
     }
 
     /// <summary>A figure card: label, a value, a line under it (Sync Status, app detail).</summary>
-    public static Border FigureCard(string label, UIElement value, string? sub, int delay = 0)
+    public static Border FigureCard(string icon, string label, UIElement value, string? sub, int delay = 0)
     {
         var stack = new StackPanel();
-        stack.Children.Add(StatLabel(label));
+        stack.Children.Add(StatLabel(icon, label));
         if (value is FrameworkElement fe) fe.Margin = new Thickness(0, 8, 0, 0);
         stack.Children.Add(value);
         if (sub is not null)

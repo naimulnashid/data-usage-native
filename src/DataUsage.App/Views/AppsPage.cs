@@ -48,10 +48,9 @@ public sealed class AppsPage(PageContext ctx) : IPage
         var pct = data.HeadlineTotal > 0 ? (double)data.Unattributed / data.HeadlineTotal * 100 : 0;
         // A phone has no unattributed remainder; what it keeps apart is tethering.
         var tetherPct = data.NamedTotal + data.Tethering > 0 ? (double)data.Tethering / (data.NamedTotal + data.Tethering) * 100 : 0;
-        page.Children.Add(Parts.PageHead("By App",
-            $"{data.Apps.Count} apps · {Format.Bytes(data.NamedTotal)} attributed"
+        var adds = $"{data.Apps.Count} apps · {Format.Bytes(data.NamedTotal)} attributed"
             + (data.Unattributed > 0 ? $" · {Format.Bytes(data.Unattributed)} unattributed ({Format.Percent(pct)})" : "")
-            + (data.Tethering > 0 ? $" · {Format.Bytes(data.Tethering)} of tethering excluded ({Format.Percent(tetherPct)})" : "")));
+            + (data.Tethering > 0 ? $" · {Format.Bytes(data.Tethering)} of tethering excluded ({Format.Percent(tetherPct)})" : "");
 
         if (data.Apps.Count == 0) return Shell.NoData(ctx);
 
@@ -78,7 +77,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
                 _refreshList = list;
                 return List(data, rise && listRise);
             }));
-            return Ui.Panel("Apps", null, ViewToggle(redraw), apps, rise);
+            return Ui.Panel("Apps", adds, ViewToggle(redraw), apps, rise);
         }));
         return page;
     }

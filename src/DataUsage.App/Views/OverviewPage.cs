@@ -80,10 +80,10 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         var today = DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd");
         var latestLabel = data.LatestDate == today ? "Today" : $"Latest day · {Format.DayShort(data.LatestDate)}";
         var cards = Parts.Grid(215,
-            Parts.StatCard("All", data.All, accent: true),
-            Parts.StatCard("Last 30 days", data.Month, delay: 60),
-            Parts.StatCard("Last 7 days", data.Week, delay: 120),
-            Parts.StatCard(latestLabel, data.Today, delay: 180));
+            Parts.StatCard(LineIcon.Infinity, "All", data.All, accent: true),
+            Parts.StatCard(LineIcon.CalendarDays, "Last 30 days", data.Month, delay: 60),
+            Parts.StatCard(LineIcon.CalendarRange, "Last 7 days", data.Week, delay: 120),
+            Parts.StatCard(LineIcon.Clock, latestLabel, data.Today, delay: 180));
         cards.Margin = new Thickness(0, 0, 0, 18.4);
         page.Children.Add(cards);
 

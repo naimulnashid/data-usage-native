@@ -97,10 +97,10 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
         var t = app.Totals;
         double Of(long part) => t.Total > 0 ? (double)part / t.Total * 100 : 0;
         var cards = Parts.Grid(215,
-            Parts.FigureCard("Total", Parts.BytesValue(t.Total, OnyxTheme.AccentBrightBrush), $"{Format.Percent(app.Share)} of all attributed traffic"),
-            Parts.FigureCard("Downloaded", Parts.BytesValue(t.Received, null), $"{Format.Percent(Of(t.Received))} of this app", 60),
-            Parts.FigureCard("Uploaded", Parts.BytesValue(t.Sent, null), $"{Format.Percent(Of(t.Sent))} of this app", 120),
-            Parts.FigureCard("Per active day", Parts.BytesValue(app.Days > 0 ? t.Total / app.Days : 0, null), $"across {app.Days} days", 180));
+            Parts.FigureCard(LineIcon.ArrowDownUp, "Total", Parts.BytesValue(t.Total, OnyxTheme.AccentBrightBrush), $"{Format.Percent(app.Share)} of all attributed traffic"),
+            Parts.FigureCard(LineIcon.Download, "Downloaded", Parts.BytesValue(t.Received, null), $"{Format.Percent(Of(t.Received))} of this app", 60),
+            Parts.FigureCard(LineIcon.Upload, "Uploaded", Parts.BytesValue(t.Sent, null), $"{Format.Percent(Of(t.Sent))} of this app", 120),
+            Parts.FigureCard(LineIcon.ChartColumn, "Per active day", Parts.BytesValue(app.Days > 0 ? t.Total / app.Days : 0, null), $"across {app.Days} days", 180));
         cards.Margin = new Thickness(0, 0, 0, 18.4);
         page.Children.Add(cards);
 

@@ -41,12 +41,6 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
         var data = _data!;
         var phone = ctx.State.Phone;
         var page = new StackPanel();
-        // The Android version lives here rather than on the overview: it is a
-        // property of the device, and the one time it matters is when uploads
-        // start failing, beside the history that would show it.
-        page.Children.Add(Parts.PageHead("Sync Status",
-            phone is null ? null : $"Android {phone.Release} (API {phone.Sdk}) · {phone.Label} pushes on its own schedule, set in its app, through the cloud inbox; this PC empties the inbox every 15 minutes."));
-
         var hours = data.HoursSinceSuccess;
         var late = hours > PhoneQueries.SyncWarnHours;
         var critical = hours > PhoneQueries.SyncCriticalHours;
@@ -61,17 +55,20 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
                 "Open Data Usage Reporter on the phone, check that usage access is still granted, and tap Sync now."));
 
         var cards = Parts.Grid(260,
-            Parts.FigureCard("Last upload",
+            Parts.FigureCard(LineIcon.CloudUpload, "Last upload",
                 Ui.Text(hours is { } h ? Format.Relative(h) : "never", TextStyle.Stat, 650, critical ? OnyxTheme.DangerBrush : late ? OnyxTheme.TextBrush : OnyxTheme.AccentBrightBrush, -0.035),
                 data.LastSuccessAt is { } at ? Format.DateTimeLocal(at) : "no successful upload recorded"),
             // The figure that matters, and why this page does not copy the
             // PC's: being late is only a problem against what Android deletes.
-            Parts.FigureCard("Collection runway",
+            Parts.FigureCard(LineIcon.Hourglass, "Collection runway",
                 Ui.Text(data.RunwayDays is { } r ? $"{Math.Max(0, Math.Round(r))} days" : "—", TextStyle.Stat, 650, runwayLow ? OnyxTheme.DangerBrush : OnyxTheme.TextBrush, -0.035, numeric: true),
                 "before Android deletes anything not yet collected", 70),
-            Parts.FigureCard("Stored",
+            Parts.FigureCard(LineIcon.Database, "Stored",
                 Ui.Text(Format.Count(data.Records), TextStyle.Stat, 650, spacing: -0.035, numeric: true),
-                $"{data.Days} days · {data.Apps} uids", 140));
+                // The Android version lives here rather than on the overview: it is a
+                // property of the device, and the one time it matters is when uploads
+                // start failing, beside the history that would show it.
+                $"{data.Days} days · {data.Apps} uids" + (phone is null ? "" : $" · Android {phone.Release} (API {phone.Sdk})"), 140));
         cards.Margin = new Thickness(0, 0, 0, 18.4);
         page.Children.Add(cards);
 
@@ -137,7 +134,7 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
         foreach (var (head, rest) in new[]
                  {
                      ($"Android keeps its own history for about {PhoneQueries.RetentionDays} days.", "The phone only has to be seen before that window closes, not promptly: collect faster than eviction, not faster than writing."),
-                     ("The phone pushes; this PC only collects.", "Sync now empties the cloud inbox straight away, but it cannot make the phone upload. That happens on the phone's own schedule, or its Sync now."),
+                     ("The phone pushes; this PC only collects.", "It empties the cloud inbox every 15 minutes, and Sync now does it straight away, but it cannot make the phone upload. That happens on the phone's own schedule, or its Sync now."),
                      ("Unmetered networks only.", "A phone on mobile data for days will not have uploaded, by design: backfilling over the connection this app exists to measure would be a self-inflicted wound."),
                      ("Usage access can be revoked silently.", "If Android comes back with it off, uploads keep succeeding but carry only the reporter's own traffic. The phone app's own screen says so."),
                  })

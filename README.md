@@ -444,7 +444,8 @@ Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 Please leave your own usage data and network names out of reports.
 
 Released under the [MIT](LICENSE) license. Geist is © Vercel, under the SIL
-Open Font License (`src/DataUsage.App/Assets/Fonts/OFL.txt`).
+Open Font License (`src/DataUsage.App/Assets/Fonts/OFL.txt`). The line icons are
+[Lucide](https://lucide.dev)'s (`src/DataUsage.App/Assets/Lucide-LICENSE.txt`).
 
 Questions and bug reports go to the
 [issue tracker](https://github.com/naimulnashid/data-usage-native/issues).
