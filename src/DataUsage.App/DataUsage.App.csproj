@@ -55,6 +55,18 @@
     <DebugType>none</DebugType>
   </PropertyGroup>
 
+  <!-- Compiled ahead of time, so less is translated at each launch (rulebook:
+       platforms, "Resource budget"). Applies to publish only. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <PublishReadyToRun>true</PublishReadyToRun>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The whole Windows API projection, of which the app calls a sliver:
+         compiled, it adds some 30 MB. -->
+    <PublishReadyToRunExclude Include="Microsoft.Windows.SDK.NET.dll" />
+  </ItemGroup>
+
   <!-- What only a debugger or a crash dump reads, ~6 MB. -->
   <Target Name="DropDebuggerFiles" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(Configuration)' == 'Release'">
     <ItemGroup>
