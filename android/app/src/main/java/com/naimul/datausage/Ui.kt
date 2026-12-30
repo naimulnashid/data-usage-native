@@ -1,5 +1,6 @@
 package com.naimul.datausage
 
+import android.app.AlertDialog
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -17,6 +18,7 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.EditText
@@ -121,12 +123,21 @@ object Palette {
     val SWITCH_TRACK get() = now.switchTrack
 }
 
+/** Figures of one width, so a count does not shift as it changes. */
+private const val TABULAR = "tnum"
+
 class Ui(private val context: Context) {
 
     fun dp(v: Int): Int = (v * context.resources.displayMetrics.density).toInt()
     private fun dpf(v: Int): Float = v * context.resources.displayMetrics.density
 
-    private val medium: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    /*
+      Geist (SIL Open Font License: android/GEIST-OFL.txt), cut to Western letters:
+      whole, it would triple the app. A file per weight, not the variable font,
+      whose weight Android 8 ignores.
+     */
+    private val regular: Typeface = context.resources.getFont(R.font.geist_regular)
+    private val medium: Typeface = context.resources.getFont(R.font.geist_medium)
 
     fun rounded(fill: Int, radius: Int, stroke: Int = 0, strokeColor: Int = Color.TRANSPARENT) =
         GradientDrawable().apply {
@@ -168,8 +179,21 @@ class Ui(private val context: Context) {
         text = value
         setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
         setTextColor(color)
-        if (bold) typeface = medium
+        typeface = if (bold) medium else regular
+        fontFeatureSettings = TABULAR
         setLineSpacing(0f, 1.2f)
+    }
+
+    /**
+     * The framework gives a dialog's title and buttons a font of their own, which
+     * no theme attribute reaches. The message is its only regular text.
+     */
+    fun dress(dialog: AlertDialog) {
+        fun walk(view: View) {
+            if (view is TextView) view.typeface = if (view.id == android.R.id.message) regular else medium
+            if (view is ViewGroup) for (i in 0 until view.childCount) walk(view.getChildAt(i))
+        }
+        dialog.window?.decorView?.let(::walk)
     }
 
     /** Small caps-style section label above a group of controls. */
@@ -342,6 +366,7 @@ class Ui(private val context: Context) {
         hint = hintText
         inputType = inputKind
         setSingleLine()
+        typeface = regular
         setTextColor(Palette.TEXT)
         setHintTextColor(Palette.TEXT_FAINT)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
@@ -372,7 +397,7 @@ class Ui(private val context: Context) {
             transformationMethod = PasswordTransformationMethod.getInstance()
             // A password input type switches the field to monospace; the
             // hint must read in the normal face.
-            typeface = Typeface.DEFAULT
+            typeface = regular
         }
         val toggle = text("Show", 13f, Palette.ACCENT, bold = true).apply {
             setPadding(dp(14), dp(12), dp(14), dp(12))

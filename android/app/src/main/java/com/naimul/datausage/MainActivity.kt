@@ -570,6 +570,7 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("Cancel", null)
             .show()
+            .let(ui::dress)
     }
 
     private fun saveAndTest() {
@@ -643,6 +644,7 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("Cancel", null)
             .show()
+            .let(ui::dress)
     }
 
     /* ------------------------------------------------------------- state */

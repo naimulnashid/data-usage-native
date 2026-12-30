@@ -62,8 +62,8 @@ android {
         // check will name anything else.
         minSdk = 26
         targetSdk = 36
-        versionCode = 15
-        versionName = "1.8.2"
+        versionCode = 16
+        versionName = "1.8.3"
     }
 
     // BuildConfig is off by default from AGP 8; Uploader reports the app
