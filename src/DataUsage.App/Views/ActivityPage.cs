@@ -49,7 +49,7 @@ public sealed class ActivityPage(PageContext ctx, string? appKey = null) : IPage
         back.Margin = new Thickness(0, 0, 0, 10);
         page.Children.Add(Parts.PageHead("Activity", null, before: back));
 
-        // Opens on the earliest day held, never a date fixed in code (Onyx's Expanded).
+        // Back to the earliest day held, never a date fixed in code (Onyx's Expanded).
         var blocks = Heatmap.Expanded(OverviewPage.HeatValues(_days));
         var key = OverviewPage.HeatKey(blocks);
         var details = OverviewPage.HeatDetails(_days, _top);
@@ -67,7 +67,8 @@ public sealed class ActivityPage(PageContext ctx, string? appKey = null) : IPage
             body.Children.Add(head);
             body.Children.Add(new HeatmapView(block, key, Format.DayLong, details: details));
         }
-        var span = blocks.Count > 0 ? $" since {Format.DayShort(blocks[0].First)} {blocks[0].First[..4]}" : "";
+        var first = OverviewPage.HeatValues(_days).Min(d => d.Date);
+        var span = first is null ? "" : $" since {Format.DayShort(first)} {first[..4]}";
         body.Children.Add(HeatmapView.Legend(key, OverviewPage.HeatSummary(blocks.Sum(b => b.Total), blocks.Sum(b => b.ActiveDays), span)));
         page.Children.Add(Ui.Panel(_app ?? ctx.State.DeviceLabel, _app is null ? OverviewPage.ActivityNote(ctx.State.Phone is not null) : AppDetailPage.HeatNote(_app), null, body));
         return page;

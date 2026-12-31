@@ -56,22 +56,19 @@ public class ViewTests
         Assert.True(recent.Cells.Single(c => c.Date == "2026-10-01").Hidden);
         Assert.True(recent.Cells.Single(c => c.Date == "2026-09-29").Known);
 
-        // The page opens on the earliest day with data, not on a fixed date.
+        // The page is full blocks ending today, however short the history.
         var blocks = Heatmap.Expanded([("2026-06-27", 5)], today);
         Assert.Single(blocks);
-        Assert.Equal("2026-06-27", blocks[0].First);
-        Assert.False(blocks[0].Cells[0].Hidden);
-        Assert.Equal("27 Jun - 30 Sep 2026", Heatmap.BlockLabel(blocks[0]));
+        Assert.Equal("4 Apr - 30 Sep 2026", Heatmap.BlockLabel(blocks[0]));
+        Assert.Equal(Heatmap.Weeks - 1, blocks[0].Cells.Max(c => c.Column));
 
         var later = Heatmap.Expanded([("2026-06-27", 5)], new DateOnly(2027, 1, 10));
         Assert.Equal(2, later.Count);
         Assert.Equal(Days.Add(later[0].Last, 1), later[1].Cells[0].Date);
 
-        // Mid-week: the days before it in its first week are hidden, not "no data".
+        // Days before the earliest are "no data": drawn, and never a zero.
         var midWeek = Heatmap.Expanded([("2026-07-01", 0)], today);
-        Assert.Equal("2026-07-01", midWeek[0].First);
-        Assert.True(midWeek[0].Cells.Where(c => string.CompareOrdinal(c.Date, "2026-07-01") < 0).All(c => c.Hidden));
-        Assert.Equal("2026-06-27", midWeek[0].Cells[0].Date);
+        Assert.True(midWeek[0].Cells.Where(c => string.CompareOrdinal(c.Date, "2026-07-01") < 0).All(c => !c.Hidden && !c.Known));
 
         Assert.Single(Heatmap.Expanded([], today));
     }
