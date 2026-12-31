@@ -44,7 +44,6 @@ public sealed partial class MainWindow : Window
     private OnyxTopBar _topBar = null!;
     private Border _sidebar = null!;
     private OnyxSidebar _side = null!;
-    private Button _sidebarBurger = null!;
     private readonly StackPanel _devices = new() { Spacing = 8 };
 
     private Route _route = new(PageKind.Overview);
@@ -229,7 +228,6 @@ public sealed partial class MainWindow : Window
             _narrow = narrow;
             _openWhileNarrow = false;
             _side.Fold(SidebarFolded, animate: false);
-            UpdateBurger();
         };
         // Everything below the title bar zooms, as a browser zooms the page and
         // not its own chrome. See Controls/ZoomBox.
@@ -421,39 +419,7 @@ public sealed partial class MainWindow : Window
 
     private Border BuildSidebar()
     {
-        var stack = new StackPanel { Padding = new Thickness(10, 14, 10, 10) };
-        var burger = new Button
-        {
-            Content = new FontIcon { Glyph = "\uE700", FontSize = 15, Foreground = OnyxTheme.TextDimBrush },
-            Width = 34,
-            Height = 34,
-            Padding = new Thickness(0),
-            CornerRadius = new CornerRadius(Ui.RadiusSmall),
-            BorderThickness = new Thickness(1),
-            Background = OnyxTheme.TransparentBrush,
-            BorderBrush = OnyxTheme.TransparentBrush,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            // Over the rows' icons, open and folded alike.
-            Margin = new Thickness(3.5, 0, 0, 18),
-        };
-        burger.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
-        burger.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.BorderStrongBrush;
-        OnyxCursor.Hand(burger);
-        burger.Click += (_, _) =>
-        {
-            // In a narrow window the rail opens for now; the remembered choice is a wide window's.
-            if (_narrow) _openWhileNarrow = !_openWhileNarrow;
-            else
-            {
-                _settings.SidebarCollapsed = !_settings.SidebarCollapsed;
-                _settings.Save();
-            }
-            _side.Fold(SidebarFolded);
-            UpdateBurger();
-        };
-        stack.Children.Add(burger);
-        stack.Children.Add(_devices);
-        _sidebarBurger = burger;
+        var stack = new StackPanel { Padding = new Thickness(10, 12, 10, 10) };
         var bar = new Border
         {
             Background = OnyxTheme.SurfaceBrush,
@@ -463,15 +429,21 @@ public sealed partial class MainWindow : Window
             Visibility = Visibility.Collapsed,
         };
         _side = new OnyxSidebar(bar, _scroller, _frame, SidebarFolded);
-        UpdateBurger();
+        var icon = new Image { Width = 24, Height = 24 };
+        icon.Loaded += async (_, _) => icon.Source ??= await ImageLoader.LoadAsync(Path.Combine(AppContext.BaseDirectory, "Assets", "app-icon.svg"), 24, icon.XamlRoot?.RasterizationScale ?? 1);
+        stack.Children.Add(_side.Head("Data Usage", icon, () =>
+        {
+            // In a narrow window the rail opens for now; the remembered choice is a wide window's.
+            if (_narrow) _openWhileNarrow = !_openWhileNarrow;
+            else
+            {
+                _settings.SidebarCollapsed = !_settings.SidebarCollapsed;
+                _settings.Save();
+            }
+            _side.Fold(SidebarFolded);
+        }));
+        stack.Children.Add(_devices);
         return bar;
-    }
-
-    private void UpdateBurger()
-    {
-        var tip = SidebarFolded ? "Expand sidebar" : "Collapse sidebar";
-        ToolTipService.SetToolTip(_sidebarBurger, tip);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_sidebarBurger, tip);
     }
 
     /// <summary>
