@@ -58,24 +58,22 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
     public UIElement Build()
     {
         var page = new StackPanel();
-        var back = Ui.Link("← All apps", () => ctx.Navigate(Back));
-        back.Margin = new Thickness(0, 0, 0, 10);
 
         if (!_exists)
         {
-            page.Children.Add(back);
+            page.Children.Add(Parts.BackButton("All apps", () => ctx.Navigate(Back)));
             page.Children.Add(Parts.Empty("No such app", "Nothing in the history resolves to this app."));
             return page;
         }
         if (_app is null)
         {
-            page.Children.Add(back);
+            page.Children.Add(Parts.BackButton("All apps", () => ctx.Navigate(Back)));
             page.Children.Add(Parts.Empty("No such app", "Nothing in the history resolves to this app."));
             return page;
         }
         if (!_eligible)
         {
-            page.Children.Add(back);
+            page.Children.Add(Parts.BackButton("All apps", () => ctx.Navigate(Back)));
             page.Children.Add(Parts.Empty("Too little to show", $"{_app.Name} moved too little data, on too few days, to have a shape worth a page."));
             return page;
         }
@@ -87,9 +85,9 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
         var mark = AppIconView.Create(app.Name, state.Colors, state.Icons, 30);
         // Rename, recolour and the logo; hiding and merging belong to By App.
         var menu = AppActions.Menu(ctx, app.Key, app.Name, app.BaseName, alwaysVisible: true);
-        var head = Parts.PageHead(app.Name,
+        var head = Parts.SubpageHead("All apps", () => ctx.Navigate(Back), app.Name,
             $"{(app.First is { } f && app.Last is { } l ? $"{Format.DayShort(f)} – {Format.DayShort(l)} · " : "")}{app.Days} active days · {Format.Count(app.Rows)} records",
-            before: back, titleExtra: mark, titleAfter: menu);
+            mark, menu);
         AppActions.AcceptLogoDrop(ctx, head, app.Name);
         page.Children.Add(head);
 

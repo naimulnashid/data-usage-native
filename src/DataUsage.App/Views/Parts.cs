@@ -14,13 +14,12 @@ public static class Parts
 {
     /// <summary>The page's h1 and the line under it.</summary>
     /// <param name="aside">The right end of the sub line: an overview's span of history held.</param>
-    public static StackPanel PageHead(string title, string? sub, UIElement? before = null, UIElement? after = null, UIElement? titleExtra = null, string? aside = null, UIElement? titleAfter = null)
+    public static StackPanel PageHead(string title, string? sub, UIElement? after = null, string? aside = null)
     {
         var head = new StackPanel { Margin = new Thickness(0, 0, 0, 35) };
-        if (before is not null) head.Children.Add(before);
         var h1 = Ui.Text(title, TextStyle.H1, 600, spacing: -0.02);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(h1, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        head.Children.Add(Ui.NameRow(titleExtra, h1, 14, titleAfter));
+        head.Children.Add(Ui.NameRow(null, h1, 0));
         if (sub is not null)
         {
             // The line wraps when it runs out of room, so nothing in it is lost.
@@ -46,6 +45,75 @@ public static class Parts
             }
         }
         return head;
+    }
+
+    /// <summary>
+    /// A page under another one, headed in one row so its figures start high:
+    /// back, mark, name, the line about it, and the menu at the right end.
+    /// </summary>
+    /// <remarks>
+    /// Out of room, the line gives way first, then the name; each ends in an
+    /// ellipsis and shows itself whole on hover. The name's column is Auto,
+    /// which measures it at infinite width, so its limit is set from the row.
+    /// </remarks>
+    public static Microsoft.UI.Xaml.Controls.Grid SubpageHead(string backTo, Action goBack, string title, string? sub = null, UIElement? mark = null, UIElement? menu = null)
+    {
+        // A ground, so a logo can be dropped anywhere along the row.
+        var row = new Microsoft.UI.Xaml.Controls.Grid { ColumnSpacing = 12, Margin = new Thickness(0, 0, 0, 24), Background = OnyxTheme.TransparentBrush };
+        void Add(UIElement? part, GridLength width)
+        {
+            if (part is null) return;
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+            Microsoft.UI.Xaml.Controls.Grid.SetColumn((FrameworkElement)part, row.ColumnDefinitions.Count - 1);
+            row.Children.Add(part);
+        }
+        var h1 = Ui.Text(title, TextStyle.H1, 600, spacing: -0.02);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(h1, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
+        var name = Ui.NameRow(null, h1, 0);
+        name.VerticalAlignment = VerticalAlignment.Center;
+        var line = Ui.NameRow(null, Ui.Text(sub ?? "", TextStyle.Small, 400, OnyxTheme.TextDimBrush), 0);
+        line.VerticalAlignment = VerticalAlignment.Center;
+        // On the name's baseline rather than its middle.
+        line.Margin = new Thickness(4, 13, 0, 0);
+        Add(BackButton(backTo, goBack), GridLength.Auto);
+        Add(mark, GridLength.Auto);
+        Add(name, GridLength.Auto);
+        Add(line, new GridLength(1, GridUnitType.Star));
+        // Its dots, like the arrow, line up with the cards and not its unseen edge.
+        if (menu is FrameworkElement dots) dots.Margin = new Thickness(0, 0, -5, 0);
+        Add(menu, GridLength.Auto);
+        row.SizeChanged += (_, e) =>
+        {
+            var others = row.Children.Where(c => c != name && c != line).Sum(c => c.DesiredSize.Width);
+            var gaps = row.ColumnSpacing * (row.ColumnDefinitions.Count - 1);
+            h1.MaxWidth = Math.Max(80, e.NewSize.Width - others - gaps - (sub is null ? 0 : 120));
+        };
+        return row;
+    }
+
+    /// <summary>The arrow back to the page above; where it goes is its tooltip.</summary>
+    public static Button BackButton(string to, Action go)
+    {
+        var button = new Button
+        {
+            Content = new FontIcon { Glyph = "\uE72B", FontSize = 16, Foreground = OnyxTheme.TextDimBrush },
+            Padding = new Thickness(8),
+            // The arrow, not the button's unseen edge, lines up with the cards.
+            Margin = new Thickness(-8, 0, 0, 0),
+            MinWidth = 0,
+            MinHeight = 0,
+            Background = OnyxTheme.TransparentBrush,
+            BorderThickness = new Thickness(0),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
+        button.Resources["ButtonBackgroundPressed"] = OnyxTheme.HoverFillBrush;
+        ToolTipService.SetToolTip(button, Ui.TipContent(to));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"Back to {to}");
+        button.Click += (_, _) => go();
+        OnyxCursor.Hand(button);
+        return button;
     }
 
     /// <summary>

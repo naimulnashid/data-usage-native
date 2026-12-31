@@ -45,9 +45,7 @@ public sealed class ActivityPage(PageContext ctx, string? appKey = null) : IPage
     public UIElement Build()
     {
         var page = new StackPanel();
-        var back = Ui.Link(_app is null ? "← Overview" : $"← {_app}", () => ctx.Navigate(Back));
-        back.Margin = new Thickness(0, 0, 0, 10);
-        page.Children.Add(Parts.PageHead("Activity", null, before: back));
+        page.Children.Add(Parts.SubpageHead(_app ?? "Overview", () => ctx.Navigate(Back), "Activity"));
 
         // Back to the earliest day held, never a date fixed in code (Onyx's Expanded).
         var blocks = Heatmap.Expanded(OverviewPage.HeatValues(_days));
