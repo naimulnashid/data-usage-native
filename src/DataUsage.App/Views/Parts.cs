@@ -79,8 +79,6 @@ public static class Parts
         Add(mark, GridLength.Auto);
         Add(name, GridLength.Auto);
         Add(line, new GridLength(1, GridUnitType.Star));
-        // Its dots, like the arrow, line up with the cards and not its unseen edge.
-        if (menu is FrameworkElement dots) dots.Margin = new Thickness(0, 0, -5, 0);
         Add(menu, GridLength.Auto);
         row.SizeChanged += (_, e) =>
         {
@@ -91,28 +89,27 @@ public static class Parts
         return row;
     }
 
-    /// <summary>The arrow back to the page above; where it goes is its tooltip.</summary>
+    /// <summary>
+    /// An icon button on the page, the size of the top bar's. Filled like the
+    /// cards, since a bare outline all but vanishes on the light page. Not the
+    /// top bar's own button refilled: replacing its hover brushes crashed.
+    /// </summary>
+    public static Button PageButton(string glyph, string name)
+    {
+        var button = Ui.Button(new FontIcon { Glyph = glyph, FontSize = 16, Foreground = OnyxTheme.TextBrush }, padding: new Thickness(0));
+        button.Width = button.Height = OnyxTopBar.ControlSize;
+        button.VerticalAlignment = VerticalAlignment.Center;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, name);
+        ToolTipService.SetToolTip(button, name);
+        return button;
+    }
+
+    /// <summary>The arrow back to the page above, outlined like every page's own buttons; where it goes is its tooltip.</summary>
     public static Button BackButton(string to, Action go)
     {
-        var button = new Button
-        {
-            Content = new FontIcon { Glyph = "\uE72B", FontSize = 16, Foreground = OnyxTheme.TextDimBrush },
-            Padding = new Thickness(8),
-            // The arrow, not the button's unseen edge, lines up with the cards.
-            Margin = new Thickness(-8, 0, 0, 0),
-            MinWidth = 0,
-            MinHeight = 0,
-            Background = OnyxTheme.TransparentBrush,
-            BorderThickness = new Thickness(0),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
-        button.Resources["ButtonBackgroundPressed"] = OnyxTheme.HoverFillBrush;
-        ToolTipService.SetToolTip(button, Ui.TipContent(to));
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"Back to {to}");
+        var button = PageButton("\uE72B", $"Back to {to}");
+        button.HorizontalAlignment = HorizontalAlignment.Left;
         button.Click += (_, _) => go();
-        OnyxCursor.Hand(button);
         return button;
     }
 

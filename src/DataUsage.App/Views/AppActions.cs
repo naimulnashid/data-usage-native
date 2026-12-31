@@ -198,9 +198,11 @@ public static class AppActions
     /// is read everywhere.
     /// </summary>
     public static Button Menu(PageContext ctx, string key, string name, string baseName, bool hidden = false,
-        IReadOnlyList<(string Key, string Name, string Base)>? candidates = null, bool alwaysVisible = false, double size = 14)
+        IReadOnlyList<(string Key, string Name, string Base)>? candidates = null, bool onPage = false, double size = 14)
     {
-        var button = new Button
+        // The page's own button is outlined; one of many in a list is plain
+        // until pointed at (rulebook: ui, "Navigation" 11).
+        var button = onPage ? Parts.PageButton("\uE712", $"More for {name}") : new Button
         {
             Content = new FontIcon { Glyph = "", FontSize = size, Foreground = OnyxTheme.TextFaintBrush },
             Padding = new Thickness(5),
@@ -208,12 +210,15 @@ public static class AppActions
             MinHeight = 0,
             Background = OnyxTheme.TransparentBrush,
             BorderThickness = new Thickness(0),
-            VerticalAlignment = VerticalAlignment.Center,
-            Opacity = alwaysVisible ? 1 : 0,
+            Opacity = 0,
             OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(150) },
         };
-        button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
-        button.Resources["ButtonBackgroundPressed"] = OnyxTheme.HoverFillBrush;
+        button.VerticalAlignment = VerticalAlignment.Center;
+        if (!onPage)
+        {
+            button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
+            button.Resources["ButtonBackgroundPressed"] = OnyxTheme.HoverFillBrush;
+        }
         ToolTipService.SetToolTip(button, Ui.TipContent(name != baseName ? $"Rename, recolour or set a logo (originally {baseName})" : "Rename, recolour or set a logo"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"More for {name}");
         OnyxCursor.Hand(button);

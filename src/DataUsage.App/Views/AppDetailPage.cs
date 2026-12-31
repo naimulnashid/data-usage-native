@@ -84,7 +84,7 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
         var color = AppTheme.App(state.Colors, app.Name);
         var mark = AppIconView.Create(app.Name, state.Colors, state.Icons, 30);
         // Rename, recolour and the logo; hiding and merging belong to By App.
-        var menu = AppActions.Menu(ctx, app.Key, app.Name, app.BaseName, alwaysVisible: true);
+        var menu = AppActions.Menu(ctx, app.Key, app.Name, app.BaseName, onPage: true);
         var head = Parts.SubpageHead("All apps", () => ctx.Navigate(Back), app.Name,
             $"{(app.First is { } f && app.Last is { } l ? $"{Format.DayShort(f)} – {Format.DayShort(l)} · " : "")}{app.Days} active days · {Format.Count(app.Rows)} records",
             mark, menu);
