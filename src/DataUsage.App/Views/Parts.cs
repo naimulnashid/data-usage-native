@@ -12,37 +12,26 @@ namespace DataUsage.App.Views;
 /// <summary>Pieces more than one page draws.</summary>
 public static class Parts
 {
-    /// <summary>The page's h1 and the line under it.</summary>
-    /// <param name="aside">The right end of the sub line: an overview's span of history held.</param>
-    public static StackPanel PageHead(string title, string? sub, UIElement? after = null, string? aside = null)
+    /// <summary>
+    /// The Overview's head, one row: the device, what is wrong with it if
+    /// anything, and at the right end the span of history held. When it last
+    /// synced is beside the top bar's Sync now.
+    /// </summary>
+    public static Microsoft.UI.Xaml.Controls.Grid PageHead(string title, UIElement? badge = null, string? span = null)
     {
-        var head = new StackPanel { Margin = new Thickness(0, 0, 0, 35) };
+        var head = new Microsoft.UI.Xaml.Controls.Grid { ColumnSpacing = 24, Margin = new Thickness(0, 0, 0, 24) };
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var h1 = Ui.Text(title, TextStyle.H1, 600, spacing: -0.02);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(h1, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        head.Children.Add(Ui.NameRow(null, h1, 0));
-        if (sub is not null)
+        if (badge is FrameworkElement mark) mark.VerticalAlignment = VerticalAlignment.Center;
+        head.Children.Add(Ui.NameRow(null, h1, 12, badge));
+        if (span is not null)
         {
-            // The line wraps when it runs out of room, so nothing in it is lost.
-            var line = Ui.NameRow(null, Ui.Text(sub, TextStyle.Small, 400, OnyxTheme.TextDimBrush, wrap: true), 11, after);
-            line.Margin = new Thickness(0, 6, 0, 0);
-            if (aside is null)
-            {
-                head.Children.Add(line);
-            }
-            else
-            {
-                // Freshness on the left, the span of history on the right.
-                var row = new Microsoft.UI.Xaml.Controls.Grid { ColumnSpacing = 24 };
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                row.Children.Add(line);
-                var right = Ui.Text(aside, TextStyle.Small, 400, OnyxTheme.TextDimBrush);
-                right.Margin = new Thickness(0, 6, 0, 0);
-                right.VerticalAlignment = VerticalAlignment.Top;
-                Microsoft.UI.Xaml.Controls.Grid.SetColumn(right, 1);
-                row.Children.Add(right);
-                head.Children.Add(row);
-            }
+            var right = Ui.Text(span, TextStyle.Small, 400, OnyxTheme.TextDimBrush);
+            right.VerticalAlignment = VerticalAlignment.Center;
+            Microsoft.UI.Xaml.Controls.Grid.SetColumn(right, 1);
+            head.Children.Add(right);
         }
         return head;
     }

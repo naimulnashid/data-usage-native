@@ -37,6 +37,8 @@ public sealed partial class MainWindow : Window
 
     private readonly Dictionary<PageKind, Button> _tabs = [];
     private readonly OnyxSyncButton _sync;
+    private readonly TextBlock _synced = Ui.Text("", TextStyle.Small, 400, OnyxTheme.TextDimBrush, numeric: true, selectable: false);
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _syncedTimer;
     private readonly ScrollViewer _scroller = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     private readonly ContentControl _pageHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
     // Pinned to the viewport's width by OnyxSidebar; the column centres in it.
@@ -83,6 +85,12 @@ public sealed partial class MainWindow : Window
             Rebuild(keepScroll: true);
         };
         UpdateChrome();
+
+        // "5 min ago" grows old with nothing new in the history.
+        _syncedTimer = DispatcherQueue.CreateTimer();
+        _syncedTimer.Interval = TimeSpan.FromMinutes(1);
+        _syncedTimer.Tick += (_, _) => ShowSynced();
+        _syncedTimer.Start();
     }
 
     /* ------------------------------------------------------------- Window */
@@ -556,7 +564,7 @@ public sealed partial class MainWindow : Window
             _tabs[kind] = OnyxTopBar.Tab(label, () => Navigate(new Route(target)));
             nav.Children.Add(_tabs[kind]);
         }
-        return new OnyxTopBar(nav, SettingsButton(), SetTheme, _sync);
+        return new OnyxTopBar(nav, SettingsButton(), SetTheme, _sync, _synced);
     }
 
     private OnyxSyncButton BuildSyncButton()
@@ -907,8 +915,12 @@ public sealed partial class MainWindow : Window
         return Parts.Alert("This page could not be drawn", "Press F5 to try again.", detail);
     }
 
+    /// <summary>When the shown device last synced, beside Sync now on every page.</summary>
+    private void ShowSynced() => _synced.Text = _state.SyncedAt is { } at ? $"Last synced {Core.View.Format.Relative(Math.Max(0, (DateTime.UtcNow - at).TotalHours))}" : "";
+
     private void UpdateChrome()
     {
+        ShowSynced();
         Title = $"{_state.DeviceLabel} · Data Usage";
         UpdateSidebar();
         foreach (var (kind, tab) in _tabs)

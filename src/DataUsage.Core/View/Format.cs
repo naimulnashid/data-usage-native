@@ -66,7 +66,11 @@ public static class Format
 
     public static string Relative(double hours)
     {
-        if (hours < 1) return $"{Math.Round(hours * 60).ToString(Inv)} min ago";
+        // Rounded first, then compared, so 59.7 minutes is not "60 min ago"
+        // and a fresh sync is not "0 min ago". Screen Time Native has the same.
+        var minutes = Math.Round(hours * 60);
+        if (minutes < 1) return "just now";
+        if (minutes < 60) return $"{minutes.ToString(Inv)} min ago";
         if (hours < 24) return $"{Math.Round(hours).ToString(Inv)}h ago";
         var days = hours / 24;
         return days < 2 ? "yesterday" : $"{Math.Round(days).ToString(Inv)} days ago";

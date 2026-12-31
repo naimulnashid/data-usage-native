@@ -142,6 +142,11 @@ public sealed class AppState : IDisposable
     /// <summary>Hours since the shown phone's last successful upload, as of the last reload.</summary>
     public double? PhoneHoursSinceSuccess { get; private set; }
 
+    private DateTime _readAt;
+
+    /// <summary>When the shown device last synced (UTC): a moment, so what is said of it can grow old between reloads.</summary>
+    public DateTime? SyncedAt => (Phone is null ? Sync?.HoursSinceSuccess : PhoneHoursSinceSuccess) is { } hours ? _readAt.AddHours(-hours) : null;
+
     /// <summary>Bumped whenever something a page shows may have changed.</summary>
     public int Version { get; private set; }
 
@@ -301,6 +306,7 @@ public sealed class AppState : IDisposable
             ColorOverrides = result.Overrides;
             Icons = result.Icons;
             Sync = result.Sync;
+            _readAt = DateTime.UtcNow;
             Latest = result.Latest;
             PhoneHoursSinceSuccess = result.PhoneHours;
             // A phone's first upload adds it to the sidebar without a restart.

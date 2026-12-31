@@ -68,14 +68,12 @@ public sealed class OverviewPage(PageContext ctx) : IPage
 
         // ---- Head ----
         var phone = _phone;
-        var sub = $"Latest data {Format.DayLong(data.LatestDate)}";
         var hours = phone is null ? state.Sync?.HoursSinceSuccess : state.PhoneHoursSinceSuccess;
-        if (hours is { } h) sub += $" · collected {Format.Relative(h)}";
         // A late phone has lost nothing (Android keeps ~90 days): Sync Status
         // says how much runway is left, and the overview raises no alarm.
         var stale = phone is null && hours > state.Device.Schedule.StaleHours;
         var coverage = data.Coverage is { } c ? $"{Format.DayShort(c.First)} – {Format.DayShort(c.Last)} · {c.Days} days" : null;
-        page.Children.Add(Parts.PageHead(state.DeviceLabel, sub, after: stale ? Ui.Badge("collector may be stalled", Ui.BadgeKind.Bad) : null, aside: coverage));
+        page.Children.Add(Parts.PageHead(state.DeviceLabel, stale ? Ui.Badge("collector may be stalled", Ui.BadgeKind.Bad) : null, coverage));
 
         // ---- Score cards: widest window first. "All" ignores the range, and
         // leads with the accent: it is the figure this app exists to preserve.
