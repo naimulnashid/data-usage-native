@@ -149,10 +149,9 @@ Write-Host "Registered '$snapshotTask' - on demand, elevated."
 # ---- The collector task: every 15 minutes, unelevated ------------------------
 # A Once trigger with a repetition, not AtLogOn: re-registering an AtLogOn-only
 # task clears its running repetition, so it would stop until the next logon.
-# Starting at :07 keeps the SRUM read clear of the web dashboard's
-# collector, which reads on the hour. No RepetitionDuration: MaxValue
+# It starts on the quarter hour. No RepetitionDuration: MaxValue
 # serialises to a value Task Scheduler rejects; omitted means forever.
-$trigger = New-ScheduledTaskTrigger -Once -At ((Get-Date).Date.AddMinutes(7)) -RepetitionInterval (New-TimeSpan -Minutes 15)
+$trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (New-TimeSpan -Minutes 15)
 Register-ScheduledTask -TaskName $collectorTask `
   -Action (New-ScheduledTaskAction -Execute $Exe -Argument '--collect' -WorkingDirectory (Split-Path $Exe)) `
   -Trigger $trigger `
