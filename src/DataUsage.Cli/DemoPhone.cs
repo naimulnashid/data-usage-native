@@ -19,6 +19,8 @@ internal static class DemoPhone
     private sealed record App(long Uid, string Package, string Label, double PerDay, double Chance, int[] Peak, double Up,
         bool System = false, bool WifiOnly = false, bool MobileOnly = false);
 
+    public const string Slug = "pixel-8";
+
     private static int[] Range(int a, int b) => [.. Enumerable.Range(a, b - a + 1)];
 
     private static readonly App[] Apps =
@@ -34,6 +36,8 @@ internal static class DemoPhone
         new(10131, "com.android.vending", "Google Play Store", 380 * MB, 0.3, Range(1, 5), 0.01, System: true, WifiOnly: true),
         new(1000, "android", "Android System", 8 * MB, 1, Range(0, 23), 0.3, System: true),
     ];
+
+    public static IReadOnlyList<string> Labels { get; } = [.. Apps.Select(a => a.Label), "Settings"];
 
     /// <param name="onWifi">Whether the phone is on Wi-Fi at a local time.</param>
     /// <param name="hotspot">The PC's hours on the phone's hotspot: when, received, sent.</param>
@@ -106,6 +110,10 @@ internal static class DemoPhone
                 receivedAt: SrumFields.IsoUtc(at.ToUniversalTime()), landedAt: SrumFields.IsoUtc(at.AddMinutes(Between(2, 14)).ToUniversalTime()));
             // The next read starts at the newest bucket sent, which may have been partial.
             from = DateTimeOffset.FromUnixTimeMilliseconds(batch.Max(b => b.Start)).LocalDateTime;
+            // One that failed, a few hours after a good one; the next carried what it held.
+            if (uploads.IndexOf(at) == uploads.Count - 4)
+                PhoneIngest.LogSync(db, DeviceId, "failed", bucketsSent: 38, appVersion: version, error: "the upload was cut short: unexpected end of data",
+                    receivedAt: SrumFields.IsoUtc(at.AddHours(5).ToUniversalTime()), landedAt: SrumFields.IsoUtc(at.AddHours(5.1).ToUniversalTime()));
         }
         Console.WriteLine($"  phone   {uploads.Count} uploads, {buckets.Count} buckets");
     }

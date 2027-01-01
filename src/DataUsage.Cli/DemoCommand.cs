@@ -1,5 +1,6 @@
 using DataUsage.Core;
 using DataUsage.Core.Data;
+using DataUsage.Core.Naming;
 using DataUsage.Core.Srum;
 
 namespace DataUsage.Cli;
@@ -30,11 +31,14 @@ public static class DemoCommand
     private const string Home = "268435457";
     private const string Cafe = "268435459";
     private const string Hotspot = "268435461";
+    private const string Desk = "268435463";
     private const string HomeSsid = "HomeNet-5G";
     private const string HomeAlias = "HomeNet";
     private const string CafeSsid = "Corner Café Guest";
     // (71 << 48) | 1: IF_TYPE_IEEE80211, interface index 1.
     private const string WifiLuid = "19984723346456577";
+    // (6 << 48) | 1: IF_TYPE_ETHERNET_CSMACD. The dock on the desk, plugged in from the third month.
+    private const string WiredLuid = "1688849860263937";
 
     private static uint _seed;
 
@@ -96,6 +100,8 @@ public static class DemoCommand
         for (var h = first; h <= 23; h++) if (!Chance(0.07)) plan.Hours[h] = Home;
         if (!plan.Weekend && Chance(0.22)) for (var h = 10; h <= 14; h++) plan.Hours[h] = Cafe;
         if (!plan.Weekend && Chance(0.1)) foreach (var h in new[] { 17, 18 }) plan.Hours[h] = Hotspot;
+        // Not drawn from the random stream, so the rest of the history stays as it was.
+        if (!plan.Weekend && i >= 60 && i % 3 != 0) for (var h = 15; h <= 19; h++) if (plan.Hours.GetValueOrDefault(h) == Home) plan.Hours[h] = Desk;
         if (Chance(0.3))
         {
             plan.TorrentBytes = Between(4, 24) * GB;
@@ -149,7 +155,11 @@ public static class DemoCommand
 
     public static int Run(string[] args)
     {
-        var outDir = Path.GetFullPath(args.Length > 0 ? args[0] : "demo-data");
+        var outDir = Path.GetFullPath(args.Length > 0 && !args[0].StartsWith("--", StringComparison.Ordinal) ? args[0] : "demo-data");
+        // The logos: from --logos, else from this PC's own data folder when it has one.
+        var logosArg = Array.IndexOf(args, "--logos");
+        var logosFrom = logosArg >= 0 && logosArg + 1 < args.Length ? args[logosArg + 1]
+            : AppPaths.DataDir is { } own ? AppPaths.LogosDir(own) : null;
         if (Directory.Exists(outDir))
         {
             if (Directory.EnumerateFileSystemEntries(outDir).Any() && !File.Exists(Path.Combine(outDir, Marker)))
@@ -283,6 +293,7 @@ public static class DemoCommand
         }
 
         new DeviceSettings { DeviceLabel = "My PC", SplitApp = "qBittorrent" }.Save(outDir);
+        if (logosFrom is not null && Directory.Exists(logosFrom)) BorrowLogos(logosFrom, outDir);
 
         var aggregate = rows.Where(r => r.AppId == 1).Sum(r => (double)r.Rx + r.Tx);
         Console.WriteLine($"\n  {aggregate / GB:F1} GB over {HistoryDays} days, {rows.Count} SRUM rows");
@@ -290,6 +301,34 @@ public static class DemoCommand
         Console.WriteLine($"  $env:{AppPaths.DataDirVariable} = '{outDir}'");
         Console.WriteLine($"  $env:DATAUSAGE_LOCAL_DIR = '{Path.Combine(outDir, "local")}'");
         return 0;
+    }
+
+    /// <summary>
+    /// Copies the logo of each demo app that has one in <paramref name="from"/>,
+    /// matched as the app matches them, so screenshots show logos. A logo is a
+    /// generic mark, not usage; only the demo's own apps' files are copied, and
+    /// the demo folder is gitignored, so none ship. As in Screen Time.
+    /// </summary>
+    private static void BorrowLogos(string from, string outDir)
+    {
+        int Copy(IEnumerable<Dictionary<string, AppIcon>> maps, IReadOnlyList<string> names, string to)
+        {
+            Directory.CreateDirectory(to);
+            var copied = 0;
+            foreach (var name in names)
+            {
+                if (maps.Select(m => m.GetValueOrDefault(name)).FirstOrDefault(i => i is not null) is not { } icon) continue;
+                File.Copy(icon.Path, Path.Combine(to, AppIcons.FileStemFor(name) + Path.GetExtension(icon.Path)), overwrite: true);
+                copied++;
+            }
+            return copied;
+        }
+        var apps = Apps().Select(a => AppNames.Resolve(a.Identity, SrumFields.ClassifyApp(a.AppId, a.Identity)).DisplayName)
+            .Append("System and Windows Update").Distinct().ToList();
+        var phones = Directory.EnumerateDirectories(from).Order(StringComparer.OrdinalIgnoreCase).Select(d => AppIcons.Map(d)).ToList();
+        var pc = Copy([AppIcons.Map(from)], apps, AppPaths.LogosDir(outDir));
+        var phone = Copy(phones, DemoPhone.Labels, AppPaths.PhoneLogosDir(outDir, DemoPhone.Slug));
+        Console.WriteLine($"  logos   {pc} of {apps.Count} apps, {phone} of {DemoPhone.Labels.Count} on the phone");
     }
 
     private static UsageRow ToUsage(Row r)
@@ -302,7 +341,7 @@ public static class DemoCommand
             aggregate ? "2" : r.System ? "3" : "401",
             // A placeholder account SID, obviously not anyone's.
             aggregate ? "" : r.System ? "S-1-5-18" : "S-1-5-21-1000000000-2000000000-3000000000-1001",
-            WifiLuid, "IF_TYPE_IEEE80211", r.Profile, r.Tx, r.Rx);
+            r.Profile == Desk ? WiredLuid : WifiLuid, r.Profile == Desk ? "IF_TYPE_ETHERNET_CSMACD" : "IF_TYPE_IEEE80211", r.Profile, r.Tx, r.Rx);
     }
 
     private static void Backdate(Microsoft.Data.Sqlite.SqliteConnection db, long id, DateTime at, long durationMs) =>

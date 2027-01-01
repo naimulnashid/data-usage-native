@@ -84,7 +84,7 @@ public static class Program
                 Keep the working database in another folder, such as one no sync client watches, or back in the data folder.
             datausage names
                 Raw identities -> members -> families, and any duplicate display names.
-            datausage demo-data <dir>
+            datausage demo-data <dir> [--logos <logos dir>]
                 An invented history for screenshots. Prints the variable to point the app at it.
             datausage where
                 Where the data, logs and scratch live.
