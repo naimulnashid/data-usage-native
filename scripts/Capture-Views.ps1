@@ -45,5 +45,7 @@ foreach ($view in $Views) {
   $env:DATAUSAGE_DEBUG_VIEW = $spec
   # Windows PowerShell 5.1, which has System.Drawing built in.
   powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Capture-Window.ps1') -Exe $exe -Arguments '--dashboard' -Out (Join-Path $root "screenshots\$name.png") @sizing -WaitSeconds $WaitSeconds -HoverX $hoverX -HoverY $hoverY @clickArg @screen -Close
+  # Or the run would go on, and an older picture would pass for this one.
+  if ($LASTEXITCODE -ne 0) { throw "No capture of $name." }
   Start-Sleep -Milliseconds 800
 }
